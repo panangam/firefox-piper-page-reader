@@ -1,15 +1,17 @@
 {
-  "manifest_version": 3,
+  "manifest_version": 2,
   "name": "Firefox Screen Reader",
   "version": "0.1.0",
   "description": "Reads a hardcoded message with local Piper TTS.",
-  "action": {
+  "browser_action": {
     "default_title": "Firefox Screen Reader",
     "default_popup": "popup/popup.html"
   },
-  "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": true
   },
+  "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
   "browser_specific_settings": {
     "gecko": {
       "id": "firefox-screen-reader@example.local"

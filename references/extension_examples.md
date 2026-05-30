@@ -1,7 +1,5 @@
 # Reference index for Codex
 
-Treat `references/` as read-only. Do not modify these examples directly.
-
 Main WebExtension references:
 
 - `references/mdn-webextensions-examples/beastify`
@@ -48,10 +46,3 @@ WASM references:
 - `references/mdn-webassembly-examples/js-api-examples`
 - `references/mdn-webassembly-examples/wasm-sobel`
 - MDN CSP notes: extension pages need explicit WASM allowance via `wasm-unsafe-eval`.
-
-Implementation preference:
-
-- Build the actual extension in `extension/` or `src/`, not inside `references/`.
-- Prefer MV3.
-- Prefer custom content-script DOM highlighting over Firefox find/highlight APIs.
-- Run Piper/WASM in an extension-owned context or Worker when possible, not in the web page context.

@@ -1,20 +1,39 @@
 let piperPhonemizeLoaded = false;
 let ortLoaded = false;
 let cachedSession = {};
+let pendingSession = {};
 
 self.addEventListener("message", (event) => {
+  if (event.data.kind === "warmup") {
+    warmup(event.data).catch((error) => {
+      self.postMessage({
+        kind: "error",
+        message: error.message || String(error),
+      });
+    });
+    return;
+  }
+
   if (event.data.kind !== "synthesize") return;
 
   synthesize(event.data).catch((error) => {
     self.postMessage({
       kind: "error",
+      requestId: event.data.requestId,
       message: error.message || String(error),
     });
   });
 });
 
+async function warmup(data) {
+  progress(0, "Warming Piper");
+  await fetchJson(data.modelConfigUrl);
+  await loadSession(data);
+  self.postMessage({ kind: "ready" });
+}
+
 async function synthesize(data) {
-  progress(0, "Loading voice config");
+  progress(0, "Loading voice config", data.requestId);
 
   const modelConfig = await fetchJson(data.modelConfigUrl);
   const phonemeIds = await phonemize(data, modelConfig);
@@ -22,9 +41,10 @@ async function synthesize(data) {
   const pcm = await inferAudio(data, modelConfig, phonemeIds);
   const wav = pcmToWav(pcm, modelConfig.audio.sample_rate, 1);
 
-  progress(100, "Audio ready");
+  progress(100, "Audio ready", data.requestId);
   self.postMessage({
     kind: "output",
+    requestId: data.requestId,
     input: data.input,
     file: new Blob([wav.buffer], { type: "audio/wav" }),
     duration: wav.duration,
@@ -34,7 +54,7 @@ async function synthesize(data) {
 }
 
 async function phonemize(data, modelConfig) {
-  progress(10, "Loading phonemizer");
+  progress(10, "Loading phonemizer", data.requestId);
 
   if (!piperPhonemizeLoaded) {
     importScripts(data.piperPhonemizeJsUrl);
@@ -51,7 +71,7 @@ async function phonemize(data, modelConfig) {
         }
       },
       printErr: (message) => {
-        if (message) self.postMessage({ kind: "progress", value: 20, message });
+        if (message) progress(20, message, data.requestId);
       },
       locateFile: (url) => {
         if (url.endsWith(".wasm")) return data.piperPhonemizeWasmUrl;
@@ -60,7 +80,7 @@ async function phonemize(data, modelConfig) {
       },
     })
       .then((module) => {
-        progress(25, "Phonemizing");
+        progress(25, "Phonemizing", data.requestId);
         module.callMain([
           "-l",
           modelConfig.espeak.voice,
@@ -75,30 +95,7 @@ async function phonemize(data, modelConfig) {
 }
 
 async function inferAudio(data, modelConfig, phonemeIds) {
-  progress(45, "Loading ONNX runtime");
-
-  if (!ortLoaded) {
-    importScripts(data.onnxJsUrl);
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = data.onnxWasmBaseUrl;
-    ortLoaded = true;
-  }
-
-  progress(60, "Loading voice model");
-  let session = cachedSession[data.modelUrl];
-  if (!session) {
-    try {
-      session = await ort.InferenceSession.create(data.modelUrl);
-    } catch (error) {
-      throw new Error(
-        `Could not load the Piper voice model. Download it into extension/vendor/piper/models first. ${error.message || error}`,
-      );
-    }
-  }
-  if (Object.keys(cachedSession).length && !cachedSession[data.modelUrl]) {
-    cachedSession = {};
-  }
-  cachedSession[data.modelUrl] = session;
+  const session = await loadSession(data);
 
   const feeds = {
     input: new ort.Tensor("int64", phonemeIds, [1, phonemeIds.length]),
@@ -117,9 +114,48 @@ async function inferAudio(data, modelConfig, phonemeIds) {
     feeds.sid = new ort.Tensor("int64", [data.speakerId]);
   }
 
-  progress(80, "Synthesizing");
+  progress(80, "Synthesizing", data.requestId);
   const output = await session.run(feeds);
   return output.output.data;
+}
+
+async function loadSession(data) {
+  progress(45, "Loading ONNX runtime", data.requestId);
+
+  if (!ortLoaded) {
+    importScripts(data.onnxJsUrl);
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = data.onnxWasmBaseUrl;
+    ortLoaded = true;
+  }
+
+  const cached = cachedSession[data.modelUrl];
+  if (cached) {
+    progress(65, "Voice model already loaded", data.requestId);
+    return cached;
+  }
+
+  if (!pendingSession[data.modelUrl]) {
+    progress(60, "Loading voice model", data.requestId);
+    pendingSession[data.modelUrl] = ort.InferenceSession.create(data.modelUrl);
+  }
+
+  let session;
+  try {
+    session = await pendingSession[data.modelUrl];
+  } catch (error) {
+    delete pendingSession[data.modelUrl];
+    throw new Error(
+      `Could not load the Piper voice model. Download it into extension/vendor/piper/models first. ${error.message || error}`,
+    );
+  }
+
+  if (Object.keys(cachedSession).length && !cachedSession[data.modelUrl]) {
+    cachedSession = {};
+  }
+  cachedSession[data.modelUrl] = session;
+  delete pendingSession[data.modelUrl];
+  return session;
 }
 
 async function fetchJson(url) {
@@ -179,6 +215,6 @@ function pcmToWav(pcm, sampleRate, numChannels) {
   };
 }
 
-function progress(value, message) {
-  self.postMessage({ kind: "progress", value, message });
+function progress(value, message, requestId) {
+  self.postMessage({ kind: "progress", requestId, value, message });
 }
