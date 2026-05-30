@@ -142,3 +142,17 @@ A sidebar or floating control panel can be added later.
 ## Design Principle
 
 Each component should have a narrow interface and be testable independently. The extension should not require Piper to work before text extraction, highlighting, and navigation can be prototyped.
+
+## Development
+
+This project uses `pnpm` and TypeScript for extension development.
+
+```sh
+pnpm install
+pnpm build
+```
+
+Authored extension code lives in `src/`. Third-party Piper and ONNX runtime
+assets live in `vendor/piper/`. The generated Firefox-loadable extension is
+written to `build/`, then loaded from `build/manifest.json` in
+`about:debugging#/runtime/this-firefox`.

@@ -1,6 +1,6 @@
 Treat `references/` as read-only. Do not modify these examples directly.
 
-Main WebExtension references: described in `references/extension_examples.md`
+Main WebExtension references: described in `references/extension_examples.md`.
 
 Implementation preference:
 

@@ -1,0 +1,16 @@
+{
+  "name": "firefox-screen-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.3.0",
+  "scripts": {
+    "clean": "node scripts/clean-build.mjs",
+    "build": "pnpm run clean && tsc -p tsconfig.json && node scripts/copy-build-assets.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/firefox-webext-browser": "^143.0.0",
+    "typescript": "^6.0.3"
+  }
+}
