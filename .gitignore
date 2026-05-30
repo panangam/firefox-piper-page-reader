@@ -1,0 +1,2 @@
+extension/vendor/piper/models/*.onnx
+extension/vendor/piper/models/*.onnx.json
