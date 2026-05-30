@@ -1,0 +1,9 @@
+[submodule "references/mdn-webextensions-examples"]
+	path = references/mdn-webextensions-examples
+	url = https://github.com/mdn/webextensions-examples
+[submodule "references/mdn-webassembly-examples"]
+	path = references/mdn-webassembly-examples
+	url = https://github.com/mdn/webassembly-examples
+[submodule "references/piper-wasm"]
+	path = references/piper-wasm
+	url = https://gitlab.com/DavidCks1/piper-wasm.git
