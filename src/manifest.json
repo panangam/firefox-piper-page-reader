@@ -11,6 +11,14 @@
     "scripts": ["background.js"],
     "persistent": true
   },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/textExtraction.js", "content/textExtractionContent.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": ["<all_urls>"],
   "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
   "browser_specific_settings": {
     "gecko": {

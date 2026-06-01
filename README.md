@@ -156,3 +156,7 @@ Authored extension code lives in `src/`. Third-party Piper and ONNX runtime
 assets live in `vendor/piper/`. The generated Firefox-loadable extension is
 written to `build/`, then loaded from `build/manifest.json` in
 `about:debugging#/runtime/this-firefox`.
+
+The text extraction module is authored in `src/content/textExtraction.ts` and
+is independent of the Piper TTS path. After `pnpm build`, open
+`build/validation/text-extraction.html` in a browser to run its fixture checks.
