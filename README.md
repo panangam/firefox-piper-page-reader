@@ -160,3 +160,10 @@ written to `build/`, then loaded from `build/manifest.json` in
 The text extraction module is authored in `src/content/textExtraction.ts` and
 is independent of the Piper TTS path. After `pnpm build`, open
 `build/validation/text-extraction.html` in a browser to run its fixture checks.
+
+Highlighting and reading-plan code is split across
+`src/content/textSegmentation.ts`, `src/content/highlighting.ts`,
+`src/content/piperClient.ts`, and `src/content/readingController.ts`. After
+`pnpm build`, open `build/validation/highlighting.html` in Firefox to validate
+sentence/word segmentation, CSS Custom Highlight registration, approximate word
+timing helpers, duplicate sentence IDs, and highlight cleanup.

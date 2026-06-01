@@ -14,7 +14,14 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content/textExtraction.js", "content/textExtractionContent.js"],
+      "js": [
+        "content/textExtraction.js",
+        "content/textSegmentation.js",
+        "content/highlighting.js",
+        "content/piperClient.js",
+        "content/readingController.js",
+        "content/textExtractionContent.js"
+      ],
       "run_at": "document_idle"
     }
   ],

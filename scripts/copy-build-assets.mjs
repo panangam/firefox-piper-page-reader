@@ -7,6 +7,8 @@ const copies = [
   ["src/popup/popup.css", "build/popup/popup.css"],
   ["src/validation/text-extraction.html", "build/validation/text-extraction.html"],
   ["src/validation/text-extraction.css", "build/validation/text-extraction.css"],
+  ["src/validation/highlighting.html", "build/validation/highlighting.html"],
+  ["src/validation/highlighting.css", "build/validation/highlighting.css"],
   ["vendor/piper", "build/vendor/piper"],
 ];
 

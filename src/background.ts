@@ -11,6 +11,29 @@
 
   type PopupMessage = { kind: "playDummy" } | { kind: "stop" };
 
+  type PiperPortMessage =
+    | { kind: "warmup" }
+    | { kind: "synthesize"; requestId: number; input: string };
+
+  type PiperPortResponse =
+    | { kind: "progress"; requestId?: number; value: number; message?: string }
+    | { kind: "ready" }
+    | {
+        kind: "output";
+        requestId: number;
+        input: string;
+        file: Blob;
+        duration: number;
+        phonemes: Array<string | undefined>;
+        phonemeIds: number[];
+      }
+    | { kind: "error"; requestId?: number; message: string };
+
+  type PiperPortRequestOwner = {
+    port: browser.runtime.Port;
+    requestId: number;
+  };
+
   type PiperUrls = {
     piperPhonemizeJsUrl: string;
     piperPhonemizeWasmUrl: string;
@@ -28,7 +51,15 @@
   type WorkerResponse =
     | { kind: "progress"; requestId?: number; value: number; message?: string }
     | { kind: "ready" }
-    | { kind: "output"; requestId: number; file: Blob }
+    | {
+        kind: "output";
+        requestId: number;
+        input: string;
+        file: Blob;
+        duration: number;
+        phonemes: Array<string | undefined>;
+        phonemeIds: number[];
+      }
     | { kind: "error"; requestId?: number; message: string };
 
   const DUMMY_MESSAGE = "This is a local Piper test from the Firefox extension.";
@@ -49,9 +80,12 @@
   };
 
   const popupPorts = new Set<browser.runtime.Port>();
+  const piperPorts = new Set<browser.runtime.Port>();
+  const piperPortRequestOwners = new Map<number, PiperPortRequestOwner>();
 
   let worker: Worker | undefined;
-  let activeRequestId = 0;
+  let nextWorkerRequestId = 0;
+  let activePopupWorkerRequestId = 0;
   let currentAudio: HTMLAudioElement | undefined;
   let currentAudioUrl: string | undefined;
   let state: Omit<StatusMessage, "kind"> = {
@@ -65,7 +99,17 @@
   warmPiper();
 
   browser.runtime.onConnect.addListener((port) => {
-    if (port.name !== "popup") return;
+    if (port.name === "popup") {
+      connectPopup(port);
+      return;
+    }
+
+    if (port.name === "piper-client") {
+      connectPiperClient(port);
+    }
+  });
+
+  function connectPopup(port: browser.runtime.Port): void {
 
     popupPorts.add(port);
     port.postMessage({ kind: "status", ...state } satisfies StatusMessage);
@@ -82,11 +126,29 @@
     port.onDisconnect.addListener(() => {
       popupPorts.delete(port);
     });
-  });
+  }
+
+  function connectPiperClient(port: browser.runtime.Port): void {
+    piperPorts.add(port);
+
+    port.onMessage.addListener((message) => {
+      handlePiperPortMessage(port, message as PiperPortMessage);
+    });
+
+    port.onDisconnect.addListener(() => {
+      piperPorts.delete(port);
+
+      for (const [workerRequestId, owner] of piperPortRequestOwners) {
+        if (owner.port === port) {
+          piperPortRequestOwners.delete(workerRequestId);
+        }
+      }
+    });
+  }
 
   function speak(text: string): void {
-    activeRequestId += 1;
-    const requestId = activeRequestId;
+    const requestId = allocateWorkerRequestId();
+    activePopupWorkerRequestId = requestId;
 
     cleanupAudio();
     setStatus("synthesizing", "Starting Piper", 0, true);
@@ -102,7 +164,7 @@
   }
 
   function stopPlayback(): void {
-    activeRequestId += 1;
+    activePopupWorkerRequestId = allocateWorkerRequestId();
     cleanupAudio();
     setStatus("idle", "Ready", 0, false);
   }
@@ -132,7 +194,16 @@
 
   function handleWorkerMessage(event: MessageEvent<WorkerResponse>): void {
     const data = event.data;
-    if ("requestId" in data && data.requestId && data.requestId !== activeRequestId) return;
+
+    if ("requestId" in data && data.requestId) {
+      const owner = piperPortRequestOwners.get(data.requestId);
+      if (owner) {
+        routePiperPortWorkerMessage(owner, data);
+        return;
+      }
+
+      if (data.requestId !== activePopupWorkerRequestId) return;
+    }
 
     if (data.kind === "progress") {
       setStatus(
@@ -146,6 +217,7 @@
 
     if (data.kind === "ready") {
       setStatus("ready", "Piper ready", 100, false);
+      broadcastPiperPortResponse({ kind: "ready" });
       return;
     }
 
@@ -156,6 +228,81 @@
 
     if (data.kind === "error") {
       setStatus("error", data.message, 0, false);
+    }
+  }
+
+  function handlePiperPortMessage(
+    port: browser.runtime.Port,
+    message: PiperPortMessage,
+  ): void {
+    if (message.kind === "warmup") {
+      postWorkerMessage({
+        kind: "warmup",
+        ...piperUrls(),
+      });
+      return;
+    }
+
+    if (message.kind !== "synthesize") return;
+
+    const workerRequestId = allocateWorkerRequestId();
+    piperPortRequestOwners.set(workerRequestId, {
+      port,
+      requestId: message.requestId,
+    });
+
+    postWorkerMessage({
+      kind: "synthesize",
+      requestId: workerRequestId,
+      input: message.input,
+      speakerId: VOICE.speakerId,
+      ...piperUrls(),
+    });
+  }
+
+  function routePiperPortWorkerMessage(
+    owner: PiperPortRequestOwner,
+    data: WorkerResponse,
+  ): void {
+    if (data.kind === "progress") {
+      owner.port.postMessage({
+        kind: "progress",
+        requestId: owner.requestId,
+        value: data.value,
+        message: data.message,
+      } satisfies PiperPortResponse);
+      return;
+    }
+
+    if (data.kind === "output") {
+      piperPortRequestOwners.delete(data.requestId);
+      owner.port.postMessage({
+        kind: "output",
+        requestId: owner.requestId,
+        input: data.input,
+        file: data.file,
+        duration: data.duration,
+        phonemes: data.phonemes,
+        phonemeIds: data.phonemeIds,
+      } satisfies PiperPortResponse);
+      return;
+    }
+
+    if (data.kind === "error") {
+      if (data.requestId) {
+        piperPortRequestOwners.delete(data.requestId);
+      }
+      owner.port.postMessage({
+        kind: "error",
+        requestId: owner.requestId,
+        message: data.message,
+      } satisfies PiperPortResponse);
+    }
+  }
+
+  function broadcastPiperPortResponse(message: PiperPortResponse): void {
+    for (const port of piperPorts) {
+      port.postMessage(message);
     }
   }
 
@@ -227,5 +374,10 @@
 
   function extensionUrl(path: string): string {
     return browser.runtime.getURL(path);
+  }
+
+  function allocateWorkerRequestId(): number {
+    nextWorkerRequestId += 1;
+    return nextWorkerRequestId;
   }
 }
