@@ -59,6 +59,7 @@ namespace TextExtraction {
     "canvas",
     "audio",
     "video",
+    "header",
     "[hidden]",
     "[aria-hidden='true']",
     "[inert]",

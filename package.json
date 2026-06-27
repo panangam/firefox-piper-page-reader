@@ -13,12 +13,15 @@
     "watch:assets": "chokidar \"src/**/*.{json,html,css}\" -c \"pnpm run copy:assets:no-vendor\"",
     "watch:firefox": "web-ext run --source-dir build --watch-ignored \"build/vendor/piper/**\"",
     "dev": "pnpm run build && concurrently \"pnpm run watch:ts\" \"pnpm run watch:assets\" \"pnpm run watch:firefox\"",
+    "test": "pnpm run build && node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/firefox-webext-browser": "^143.0.0",
     "chokidar-cli": "^3.0.0",
     "concurrently": "^10.0.3",
+    "happy-dom": "^20.10.6",
+    "jest": "^30.4.2",
     "typescript": "^6.0.3",
     "web-ext": "^10.4.0"
   }
