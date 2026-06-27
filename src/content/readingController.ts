@@ -33,7 +33,19 @@ namespace ScreenReaderReadingController {
     stop(): void;
     setDebugHighlightBufferedSentences(enabled: boolean): void;
     jumpToSentence(sentenceId: number): void;
+    nextSentence(): void;
+    previousSentence(): void;
+    getStatus(): ReadingControllerStatus;
     playbackStates: Map<number, SentencePlaybackState>;
+  }
+
+  export interface ReadingControllerStatus {
+    isStopped: boolean;
+    isPlaying: boolean;
+    isPaused: boolean;
+    currentSentenceId: number;
+    sentenceCount: number;
+    currentSentenceText: string | null;
   }
 
   export type CreateReadingControllerArgs = {
@@ -59,6 +71,7 @@ namespace ScreenReaderReadingController {
     let currentWordId: number | null = null;
     let wordHighlightFrameId: number | null = null;
     let stopped = true;
+    let pausedByUser = false;
 
     piperClient.onOutput((output) => {
       const state = playbackStates.get(output.sentenceId);
@@ -72,7 +85,7 @@ namespace ScreenReaderReadingController {
 
       updateBufferedSentenceHighlights();
 
-      if (output.sentenceId === currentSentenceId && audio.paused) {
+      if (output.sentenceId === currentSentenceId && audio.paused && !pausedByUser) {
         playSentence(output.sentenceId);
       }
 
@@ -120,6 +133,7 @@ namespace ScreenReaderReadingController {
       start() {
         stop();
         stopped = false;
+        pausedByUser = false;
         initializePlaybackStates();
         currentSentenceId = 0;
         piperClient.warmup();
@@ -128,10 +142,18 @@ namespace ScreenReaderReadingController {
       },
 
       pause() {
+        pausedByUser = true;
         audio.pause();
       },
 
       resume() {
+        if (stopped) {
+          this.start();
+          return;
+        }
+
+        pausedByUser = false;
+
         if (!audio.src) {
           playWhenReady(currentSentenceId);
           return;
@@ -150,6 +172,8 @@ namespace ScreenReaderReadingController {
       jumpToSentence(sentenceId) {
         if (!readingPlan.sentenceById.has(sentenceId)) return;
 
+        pausedByUser = false;
+        resetInterruptedSentenceState();
         audio.pause();
         audio.removeAttribute("src");
         audio.load();
@@ -160,6 +184,33 @@ namespace ScreenReaderReadingController {
 
         requestLookaheadAudio();
         playWhenReady(currentSentenceId);
+      },
+
+      nextSentence() {
+        const nextSentenceId = Math.min(
+          currentSentenceId + 1,
+          Math.max(0, readingPlan.sentences.length - 1),
+        );
+        this.jumpToSentence(nextSentenceId);
+      },
+
+      previousSentence() {
+        const previousSentenceId = Math.max(0, currentSentenceId - 1);
+        this.jumpToSentence(previousSentenceId);
+      },
+
+      getStatus() {
+        const currentSentence =
+          readingPlan.sentenceById.get(currentSentenceId) ?? null;
+
+        return {
+          isStopped: stopped,
+          isPlaying: !stopped && !audio.paused && !audio.ended,
+          isPaused: !stopped && pausedByUser,
+          currentSentenceId,
+          sentenceCount: readingPlan.sentences.length,
+          currentSentenceText: currentSentence?.text ?? null,
+        };
       },
     };
 
@@ -249,6 +300,13 @@ namespace ScreenReaderReadingController {
       void audio.play();
     }
 
+    function resetInterruptedSentenceState(): void {
+      const state = playbackStates.get(currentSentenceId);
+      if (!state || state.audioState !== "playing") return;
+
+      state.audioState = state.output ? "ready" : "idle";
+    }
+
     function startWordHighlightLoop(state: SentencePlaybackState): void {
       stopWordHighlightLoop();
 
@@ -298,6 +356,7 @@ namespace ScreenReaderReadingController {
 
     function stop(): void {
       stopped = true;
+      pausedByUser = false;
       stopWordHighlightLoop();
 
       audio.pause();

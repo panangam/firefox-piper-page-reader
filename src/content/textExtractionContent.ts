@@ -24,6 +24,16 @@
     }>;
   };
 
+  type ReadingStatus = {
+    kind: "readingStatus";
+    isStopped: boolean;
+    isPlaying: boolean;
+    isPaused: boolean;
+    currentSentenceId: number;
+    sentenceCount: number;
+    currentSentenceText: string | null;
+  };
+
   type ExtractionMessage =
     | { kind: "extractDocumentText"; force?: boolean }
     | { kind: "getTextExtractionSummary"; force?: boolean }
@@ -34,7 +44,11 @@
     | { kind: "setBufferedSentenceHighlights"; sentenceIds: number[] }
     | { kind: "clearHighlights" }
     | { kind: "startReading"; force?: boolean; locale?: string; debugHighlightBufferedSentences?: boolean }
-    | { kind: "stopReading" };
+    | { kind: "toggleReading"; force?: boolean; locale?: string; debugHighlightBufferedSentences?: boolean }
+    | { kind: "stopReading" }
+    | { kind: "nextSentence" }
+    | { kind: "previousSentence" }
+    | { kind: "getReadingStatus" };
 
   let extractedDocument: TextExtraction.ExtractedDocument | null = null;
   let readingPlan: TextSegmentation.ReadingPlan | null = null;
@@ -105,24 +119,48 @@
     }
 
     if (extractionMessage.kind === "startReading") {
-      const plan = buildCurrentReadingPlan(
-        extractionMessage.locale,
-        extractionMessage.force,
-      );
-      readingPlan = plan;
-      readingController?.stop();
-      readingController = ScreenReaderReadingController.createReadingController({
-        readingPlan: plan,
-        highlightManager: getHighlightManager(),
-        piperClient: createPiperClient(),
-        options: {
-          debugHighlightBufferedSentences:
-            extractionMessage.debugHighlightBufferedSentences ?? false,
-        },
+      ensureReadingController({
+        force: extractionMessage.force,
+        locale: extractionMessage.locale,
+        debugHighlightBufferedSentences:
+          extractionMessage.debugHighlightBufferedSentences ?? false,
       });
+      readingController?.start();
       exposeDebugObjects();
-      readingController.start();
-      return Promise.resolve(summarizeReadingPlan(plan));
+      return Promise.resolve(getReadingStatus());
+    }
+
+    if (extractionMessage.kind === "toggleReading") {
+      const controller = ensureReadingController({
+        force: extractionMessage.force,
+        locale: extractionMessage.locale,
+        debugHighlightBufferedSentences:
+          extractionMessage.debugHighlightBufferedSentences ?? false,
+      });
+      const status = controller.getStatus();
+
+      if (status.isStopped) {
+        controller.start();
+      } else if (status.isPlaying) {
+        controller.pause();
+      } else {
+        controller.resume();
+      }
+
+      exposeDebugObjects();
+      return Promise.resolve(getReadingStatus());
+    }
+
+    if (extractionMessage.kind === "nextSentence") {
+      readingController?.nextSentence();
+      exposeDebugObjects();
+      return Promise.resolve(getReadingStatus());
+    }
+
+    if (extractionMessage.kind === "previousSentence") {
+      readingController?.previousSentence();
+      exposeDebugObjects();
+      return Promise.resolve(getReadingStatus());
     }
 
     if (extractionMessage.kind === "stopReading") {
@@ -131,6 +169,10 @@
       getHighlightManager().clearAll();
       exposeDebugObjects();
       return Promise.resolve({ kind: "readingStopped" });
+    }
+
+    if (extractionMessage.kind === "getReadingStatus") {
+      return Promise.resolve(getReadingStatus());
     }
 
     return undefined;
@@ -209,6 +251,42 @@
     return ScreenReaderPiperClient.createPiperClient({
       portName: "piper-client",
     });
+  }
+
+  function ensureReadingController(args: {
+    force?: boolean;
+    locale?: string;
+    debugHighlightBufferedSentences: boolean;
+  }): ScreenReaderReadingController.ReadingController {
+    if (readingController && !args.force) return readingController;
+
+    const plan = buildCurrentReadingPlan(args.locale, args.force);
+    readingPlan = plan;
+    readingController?.stop();
+    readingController = ScreenReaderReadingController.createReadingController({
+      readingPlan: plan,
+      highlightManager: getHighlightManager(),
+      piperClient: createPiperClient(),
+      options: {
+        debugHighlightBufferedSentences: args.debugHighlightBufferedSentences,
+      },
+    });
+
+    return readingController;
+  }
+
+  function getReadingStatus(): ReadingStatus {
+    const status = readingController?.getStatus();
+
+    return {
+      kind: "readingStatus",
+      isStopped: status?.isStopped ?? true,
+      isPlaying: status?.isPlaying ?? false,
+      isPaused: status?.isPaused ?? false,
+      currentSentenceId: status?.currentSentenceId ?? 0,
+      sentenceCount: status?.sentenceCount ?? readingPlan?.sentences.length ?? 0,
+      currentSentenceText: status?.currentSentenceText ?? null,
+    };
   }
 
   function exposeDebugObjects(): void {

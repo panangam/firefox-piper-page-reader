@@ -1,5 +1,12 @@
 {
-  type PlaybackState = "idle" | "loading" | "ready" | "synthesizing" | "playing" | "error";
+  type PlaybackState =
+    | "idle"
+    | "loading"
+    | "ready"
+    | "synthesizing"
+    | "playing"
+    | "paused"
+    | "error";
 
   type StatusMessage = {
     kind: "status";
@@ -9,7 +16,31 @@
     isPlaying: boolean;
   };
 
-  type PopupMessage = { kind: "playDummy" } | { kind: "stop" };
+  type PopupMessage =
+    | { kind: "togglePlayPause" }
+    | { kind: "nextSentence" }
+    | { kind: "previousSentence" }
+    | { kind: "stopReading" }
+    | { kind: "getReadingStatus" };
+
+  type ContentReadingMessage =
+    | { kind: "toggleReading"; force?: boolean }
+    | { kind: "nextSentence" }
+    | { kind: "previousSentence" }
+    | { kind: "stopReading" }
+    | { kind: "getReadingStatus" };
+
+  type ContentReadingStatus =
+    | {
+        kind: "readingStatus";
+        isStopped: boolean;
+        isPlaying: boolean;
+        isPaused: boolean;
+        currentSentenceId: number;
+        sentenceCount: number;
+        currentSentenceText: string | null;
+      }
+    | { kind: "readingStopped" };
 
   type PiperPortMessage =
     | { kind: "warmup" }
@@ -46,7 +77,12 @@
 
   type WorkerRequest =
     | ({ kind: "warmup" } & PiperUrls)
-    | ({ kind: "synthesize"; requestId: number; input: string; speakerId: number | null } & PiperUrls);
+    | ({
+        kind: "synthesize";
+        requestId: number;
+        input: string;
+        speakerId: number | null;
+      } & PiperUrls);
 
   type WorkerResponse =
     | { kind: "progress"; requestId?: number; value: number; message?: string }
@@ -61,8 +97,6 @@
         phonemeIds: number[];
       }
     | { kind: "error"; requestId?: number; message: string };
-
-  const DUMMY_MESSAGE = "This is a local Piper test from the Firefox extension.";
 
   const VOICE = {
     modelPath: "vendor/piper/models/en_US-ryan-medium.onnx",
@@ -85,9 +119,6 @@
 
   let worker: Worker | undefined;
   let nextWorkerRequestId = 0;
-  let activePopupWorkerRequestId = 0;
-  let currentAudio: HTMLAudioElement | undefined;
-  let currentAudioUrl: string | undefined;
   let state: Omit<StatusMessage, "kind"> = {
     state: "idle",
     message: "Ready",
@@ -110,17 +141,12 @@
   });
 
   function connectPopup(port: browser.runtime.Port): void {
-
     popupPorts.add(port);
     port.postMessage({ kind: "status", ...state } satisfies StatusMessage);
+    void routePopupCommand({ kind: "getReadingStatus" });
 
     port.onMessage.addListener((message) => {
-      const popupMessage = message as PopupMessage;
-      if (popupMessage.kind === "playDummy") {
-        speak(DUMMY_MESSAGE);
-        return;
-      }
-      if (popupMessage.kind === "stop") stopPlayback();
+      void routePopupCommand(message as PopupMessage);
     });
 
     port.onDisconnect.addListener(() => {
@@ -144,29 +170,6 @@
         }
       }
     });
-  }
-
-  function speak(text: string): void {
-    const requestId = allocateWorkerRequestId();
-    activePopupWorkerRequestId = requestId;
-
-    cleanupAudio();
-    setStatus("synthesizing", "Starting Piper", 0, true);
-    ensureWorker();
-
-    postWorkerMessage({
-      kind: "synthesize",
-      requestId,
-      input: text,
-      speakerId: VOICE.speakerId,
-      ...piperUrls(),
-    });
-  }
-
-  function stopPlayback(): void {
-    activePopupWorkerRequestId = allocateWorkerRequestId();
-    cleanupAudio();
-    setStatus("idle", "Ready", 0, false);
   }
 
   function warmPiper(): void {
@@ -199,19 +202,12 @@
       const owner = piperPortRequestOwners.get(data.requestId);
       if (owner) {
         routePiperPortWorkerMessage(owner, data);
-        return;
       }
-
-      if (data.requestId !== activePopupWorkerRequestId) return;
+      return;
     }
 
     if (data.kind === "progress") {
-      setStatus(
-        data.requestId ? "synthesizing" : "loading",
-        data.message || `Loading ${data.value}%`,
-        data.value,
-        Boolean(data.requestId),
-      );
+      setStatus("loading", data.message || `Loading ${data.value}%`, data.value, false);
       return;
     }
 
@@ -221,14 +217,82 @@
       return;
     }
 
-    if (data.kind === "output") {
-      playAudioBlob(data.file);
-      return;
-    }
-
     if (data.kind === "error") {
       setStatus("error", data.message, 0, false);
     }
+  }
+
+  async function routePopupCommand(message: PopupMessage): Promise<void> {
+    const contentMessage = popupMessageToContentMessage(message);
+
+    if (message.kind !== "getReadingStatus") {
+      setStatus("synthesizing", "Contacting active tab", 0, true);
+    }
+
+    try {
+      const tabId = await getActiveTabId();
+      if (tabId === undefined) {
+        setStatus("error", "No active tab available", 0, false);
+        return;
+      }
+
+      const response = await browser.tabs.sendMessage(
+        tabId,
+        contentMessage,
+      ) as ContentReadingStatus;
+      renderContentReadingStatus(response);
+    } catch (error) {
+      const messageText = error instanceof Error ? error.message : String(error);
+      setStatus(
+        "error",
+        messageText || "Could not control reader on this page",
+        0,
+        false,
+      );
+    }
+  }
+
+  function popupMessageToContentMessage(
+    message: PopupMessage,
+  ): ContentReadingMessage {
+    if (message.kind === "togglePlayPause") return { kind: "toggleReading" };
+    if (message.kind === "nextSentence") return { kind: "nextSentence" };
+    if (message.kind === "previousSentence") return { kind: "previousSentence" };
+    if (message.kind === "stopReading") return { kind: "stopReading" };
+    return { kind: "getReadingStatus" };
+  }
+
+  async function getActiveTabId(): Promise<number | undefined> {
+    const tabs = await browser.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+
+    return tabs[0]?.id;
+  }
+
+  function renderContentReadingStatus(status: ContentReadingStatus): void {
+    if (status.kind === "readingStopped" || status.isStopped) {
+      setStatus("ready", "Ready", 100, false);
+      return;
+    }
+
+    const position =
+      status.sentenceCount > 0
+        ? `${status.currentSentenceId + 1}/${status.sentenceCount}`
+        : "0/0";
+
+    if (status.isPaused) {
+      setStatus("paused", `Paused at sentence ${position}`, 100, false);
+      return;
+    }
+
+    if (status.isPlaying) {
+      setStatus("playing", `Reading sentence ${position}`, 100, true);
+      return;
+    }
+
+    setStatus("synthesizing", `Preparing sentence ${position}`, 45, true);
   }
 
   function handlePiperPortMessage(
@@ -242,8 +306,6 @@
       });
       return;
     }
-
-    if (message.kind !== "synthesize") return;
 
     const workerRequestId = allocateWorkerRequestId();
     piperPortRequestOwners.set(workerRequestId, {
@@ -306,45 +368,12 @@
     }
   }
 
-  function playAudioBlob(blob: Blob): void {
-    cleanupAudio();
-    currentAudioUrl = URL.createObjectURL(blob);
-    currentAudio = new Audio(currentAudioUrl);
-    currentAudio.addEventListener("ended", () => {
-      cleanupAudio();
-      setStatus("ready", "Done", 100, false);
-    });
-    currentAudio.addEventListener("error", () => {
-      cleanupAudio();
-      setStatus("error", "Could not play Piper audio", 0, false);
-    });
-
-    setStatus("playing", "Playing", 100, true);
-    currentAudio.play().catch((error: Error) => {
-      cleanupAudio();
-      setStatus(
-        "error",
-        error.message || "Firefox blocked audio playback",
-        0,
-        false,
-      );
-    });
-  }
-
-  function cleanupAudio(): void {
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio.removeAttribute("src");
-      currentAudio.load();
-      currentAudio = undefined;
-    }
-    if (currentAudioUrl) {
-      URL.revokeObjectURL(currentAudioUrl);
-      currentAudioUrl = undefined;
-    }
-  }
-
-  function setStatus(nextState: PlaybackState, message: string, progress: number, isPlaying: boolean): void {
+  function setStatus(
+    nextState: PlaybackState,
+    message: string,
+    progress: number,
+    isPlaying: boolean,
+  ): void {
     state = {
       state: nextState,
       message,
