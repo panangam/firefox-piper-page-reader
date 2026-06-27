@@ -54,12 +54,29 @@
   let readingPlan: TextSegmentation.ReadingPlan | null = null;
   let highlightManager: ScreenReaderHighlighting.HighlightManager | null = null;
   let readingController: ScreenReaderReadingController.ReadingController | null = null;
+  let debugHighlightExtractedText = true;
+
+  const DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY = "debugHighlightExtractedText";
+
+  void initializeDebugHighlightExtractedText();
+
+  browser.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local") return;
+
+    const change = changes[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY];
+    if (!change) return;
+
+    debugHighlightExtractedText =
+      typeof change.newValue === "boolean" ? change.newValue : true;
+    updateDebugExtractedTextHighlight();
+  });
 
   browser.runtime.onMessage.addListener((message: unknown) => {
     const extractionMessage = message as ExtractionMessage;
 
     if (extractionMessage.kind === "extractDocumentText") {
       extractedDocument = extractCurrentDocument();
+      updateDebugExtractedTextHighlight();
       return Promise.resolve(summarize(extractedDocument));
     }
 
@@ -68,6 +85,7 @@
         extractedDocument = extractCurrentDocument();
       }
 
+      updateDebugExtractedTextHighlight();
       return Promise.resolve(summarize(extractedDocument));
     }
 
@@ -115,6 +133,7 @@
 
     if (extractionMessage.kind === "clearHighlights") {
       getHighlightManager().clearAll();
+      updateDebugExtractedTextHighlight();
       return Promise.resolve({ kind: "highlightsCleared" });
     }
 
@@ -167,6 +186,7 @@
       readingController?.stop();
       readingController = null;
       getHighlightManager().clearAll();
+      updateDebugExtractedTextHighlight();
       exposeDebugObjects();
       return Promise.resolve({ kind: "readingStopped" });
     }
@@ -184,6 +204,31 @@
     }
 
     return TextExtraction.extractDocumentText(document.body);
+  }
+
+  async function initializeDebugHighlightExtractedText(): Promise<void> {
+    const stored = await browser.storage.local.get(DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY);
+    debugHighlightExtractedText =
+      typeof stored[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY] === "boolean"
+        ? stored[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY]
+        : true;
+
+    updateDebugExtractedTextHighlight();
+  }
+
+  function updateDebugExtractedTextHighlight(): void {
+    if (!debugHighlightExtractedText) {
+      getHighlightManager().clearExtractedDocument();
+      exposeDebugObjects();
+      return;
+    }
+
+    if (!extractedDocument) {
+      extractedDocument = extractCurrentDocument();
+    }
+
+    getHighlightManager().setExtractedDocument(extractedDocument);
+    exposeDebugObjects();
   }
 
   function summarize(extracted: TextExtraction.ExtractedDocument): ExtractionSummary {

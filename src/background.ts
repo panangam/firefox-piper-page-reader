@@ -113,6 +113,10 @@
     onnxWasmBasePath: "vendor/piper/onnx/",
   };
 
+  const DEFAULT_SETTINGS = {
+    debugHighlightExtractedText: true,
+  };
+
   const popupPorts = new Set<browser.runtime.Port>();
   const piperPorts = new Set<browser.runtime.Port>();
   const piperPortRequestOwners = new Map<number, PiperPortRequestOwner>();
@@ -127,6 +131,7 @@
   };
 
   ensureWorker();
+  void ensureStoredSettings();
   warmPiper();
 
   browser.runtime.onConnect.addListener((port) => {
@@ -178,6 +183,14 @@
       kind: "warmup",
       ...piperUrls(),
     });
+  }
+
+  async function ensureStoredSettings(): Promise<void> {
+    const storedSettings = await browser.storage.local.get();
+
+    if (typeof storedSettings.debugHighlightExtractedText !== "boolean") {
+      await browser.storage.local.set(DEFAULT_SETTINGS);
+    }
   }
 
   function ensureWorker(): void {

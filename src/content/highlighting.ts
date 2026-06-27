@@ -2,6 +2,9 @@ namespace ScreenReaderHighlighting {
   export const CURRENT_SENTENCE_HIGHLIGHT = "screen-reader-current-sentence";
   export const CURRENT_WORD_HIGHLIGHT = "screen-reader-current-word";
   export const BUFFERED_SENTENCE_HIGHLIGHT = "screen-reader-buffered-sentence";
+  export const EXTRACTED_TEXT_HIGHLIGHT = "screen-reader-extracted-text";
+  export const EXTRACTED_TEXT_START_HIGHLIGHT =
+    "screen-reader-extracted-text-start";
 
   const HIGHLIGHT_STYLE_ID = "screen-reader-highlight-style";
 
@@ -9,6 +12,8 @@ namespace ScreenReaderHighlighting {
     setCurrentSentence(sentence: TextSegmentation.SentenceUnit | null): void;
     setCurrentWord(word: TextSegmentation.WordUnit | null): void;
     setBufferedSentences(sentences: TextSegmentation.SentenceUnit[]): void;
+    setExtractedDocument(extracted: TextExtraction.ExtractedDocument | null): void;
+    clearExtractedDocument(): void;
     clearBufferedSentences(): void;
     clearCurrent(): void;
     clearAll(): void;
@@ -37,6 +42,28 @@ namespace ScreenReaderHighlighting {
         setHighlightFromDomParts(BUFFERED_SENTENCE_HIGHLIGHT, parts);
       },
 
+      setExtractedDocument(extracted) {
+        const parts = extracted
+          ? TextExtraction.bufferRangeToDomParts(extracted, 0, extracted.text.length)
+          : [];
+        const startParts = extracted
+          ? extracted.spans.flatMap((span) =>
+              TextExtraction.bufferRangeToDomParts(
+                extracted,
+                span.bufferStartOffset,
+                span.bufferStartOffset + 1,
+              ),
+            )
+          : [];
+        setHighlightFromDomParts(EXTRACTED_TEXT_HIGHLIGHT, parts);
+        setHighlightFromDomParts(EXTRACTED_TEXT_START_HIGHLIGHT, startParts);
+      },
+
+      clearExtractedDocument() {
+        deleteHighlight(EXTRACTED_TEXT_HIGHLIGHT);
+        deleteHighlight(EXTRACTED_TEXT_START_HIGHLIGHT);
+      },
+
       clearBufferedSentences() {
         deleteHighlight(BUFFERED_SENTENCE_HIGHLIGHT);
       },
@@ -50,6 +77,8 @@ namespace ScreenReaderHighlighting {
         deleteHighlight(CURRENT_SENTENCE_HIGHLIGHT);
         deleteHighlight(CURRENT_WORD_HIGHLIGHT);
         deleteHighlight(BUFFERED_SENTENCE_HIGHLIGHT);
+        deleteHighlight(EXTRACTED_TEXT_HIGHLIGHT);
+        deleteHighlight(EXTRACTED_TEXT_START_HIGHLIGHT);
       },
     };
   }
@@ -62,6 +91,14 @@ namespace ScreenReaderHighlighting {
     style.textContent = `
       ::highlight(${BUFFERED_SENTENCE_HIGHLIGHT}) {
         background-color: rgba(120, 180, 255, 0.22);
+      }
+
+      ::highlight(${EXTRACTED_TEXT_HIGHLIGHT}) {
+        background-color: rgba(120, 255, 170, 0.18);
+      }
+
+      ::highlight(${EXTRACTED_TEXT_START_HIGHLIGHT}) {
+        background-color: rgba(255, 80, 180, 0.75);
       }
 
       ::highlight(${CURRENT_SENTENCE_HIGHLIGHT}) {

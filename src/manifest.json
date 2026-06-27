@@ -25,7 +25,7 @@
       "run_at": "document_idle"
     }
   ],
-  "permissions": ["<all_urls>"],
+  "permissions": ["<all_urls>", "storage"],
   "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
   "browser_specific_settings": {
     "gecko": {

@@ -20,9 +20,15 @@
   const playPauseButton = queryElement<HTMLButtonElement>("#play-pause");
   const nextButton = queryElement<HTMLButtonElement>("#next");
   const stopButton = queryElement<HTMLButtonElement>("#stop");
+  const debugHighlightExtractedTextInput = queryElement<HTMLInputElement>(
+    "#debug-highlight-extracted-text",
+  );
   const statusText = queryElement<HTMLElement>("#status");
 
+  const DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY = "debugHighlightExtractedText";
   const port = browser.runtime.connect({ name: "popup" });
+
+  void initializeDebugSettings();
 
   previousButton.addEventListener("click", () => {
     port.postMessage({ kind: "previousSentence" });
@@ -38,6 +44,10 @@
 
   stopButton.addEventListener("click", () => {
     port.postMessage({ kind: "stopReading" });
+  });
+
+  debugHighlightExtractedTextInput.addEventListener("change", () => {
+    void setDebugHighlightExtractedText(debugHighlightExtractedTextInput.checked);
   });
 
   port.onMessage.addListener((message) => {
@@ -77,6 +87,20 @@
     playPauseButton.disabled = disabled;
     nextButton.disabled = disabled;
     stopButton.disabled = disabled;
+  }
+
+  async function initializeDebugSettings(): Promise<void> {
+    const stored = await browser.storage.local.get(DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY);
+    debugHighlightExtractedTextInput.checked =
+      typeof stored[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY] === "boolean"
+        ? stored[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY]
+        : true;
+  }
+
+  async function setDebugHighlightExtractedText(enabled: boolean): Promise<void> {
+    await browser.storage.local.set({
+      [DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY]: enabled,
+    });
   }
 
   function queryElement<T extends Element>(selector: string): T {
