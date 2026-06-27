@@ -22,7 +22,6 @@ namespace ScreenReaderReadingController {
   }
 
   export interface ReadingControllerOptions {
-    debugHighlightBufferedSentences: boolean;
     sentenceLookahead?: number;
   }
 
@@ -31,7 +30,6 @@ namespace ScreenReaderReadingController {
     pause(): void;
     resume(): void;
     stop(): void;
-    setDebugHighlightBufferedSentences(enabled: boolean): void;
     jumpToSentence(sentenceId: number): void;
     nextSentence(): void;
     previousSentence(): void;
@@ -83,10 +81,10 @@ namespace ScreenReaderReadingController {
       state.wordTimings = buildApproximateWordTimings(sentence, output.durationMs);
       state.audioState = "ready";
 
-      updateBufferedSentenceHighlights();
-
       if (output.sentenceId === currentSentenceId && audio.paused && !pausedByUser) {
         playSentence(output.sentenceId);
+      } else {
+        updateBufferedSentenceHighlights();
       }
 
       requestLookaheadAudio();
@@ -163,11 +161,6 @@ namespace ScreenReaderReadingController {
       },
 
       stop,
-
-      setDebugHighlightBufferedSentences(enabled) {
-        options.debugHighlightBufferedSentences = enabled;
-        updateBufferedSentenceHighlights();
-      },
 
       jumpToSentence(sentenceId) {
         if (!readingPlan.sentenceById.has(sentenceId)) return;
@@ -247,21 +240,16 @@ namespace ScreenReaderReadingController {
     }
 
     function updateBufferedSentenceHighlights(): void {
-      if (!options.debugHighlightBufferedSentences) {
-        highlightManager.clearBufferedSentences();
-        return;
-      }
-
-      const readySentences: TextSegmentation.SentenceUnit[] = [];
+      const bufferedSentences: TextSegmentation.SentenceUnit[] = [];
 
       for (const state of playbackStates.values()) {
-        if (state.audioState !== "ready") continue;
+        if (!state.output || state.audioState === "playing") continue;
 
         const sentence = readingPlan.sentenceById.get(state.sentenceId);
-        if (sentence) readySentences.push(sentence);
+        if (sentence) bufferedSentences.push(sentence);
       }
 
-      highlightManager.setBufferedSentences(readySentences);
+      highlightManager.setBufferedSentences(bufferedSentences);
     }
 
     function playWhenReady(sentenceId: number): void {
@@ -368,7 +356,8 @@ namespace ScreenReaderReadingController {
       audio.removeAttribute("src");
       audio.load();
       currentWordId = null;
-      highlightManager.clearAll();
+      highlightManager.clearCurrent();
+      highlightManager.clearBufferedSentences();
 
       for (const state of playbackStates.values()) {
         if (state.output?.objectUrl) {

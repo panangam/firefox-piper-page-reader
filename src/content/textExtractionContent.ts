@@ -43,8 +43,8 @@
     | { kind: "setCurrentWordHighlight"; sentenceId: number; wordId: number }
     | { kind: "setBufferedSentenceHighlights"; sentenceIds: number[] }
     | { kind: "clearHighlights" }
-    | { kind: "startReading"; force?: boolean; locale?: string; debugHighlightBufferedSentences?: boolean }
-    | { kind: "toggleReading"; force?: boolean; locale?: string; debugHighlightBufferedSentences?: boolean }
+    | { kind: "startReading"; force?: boolean; locale?: string }
+    | { kind: "toggleReading"; force?: boolean; locale?: string }
     | { kind: "stopReading" }
     | { kind: "nextSentence" }
     | { kind: "previousSentence" }
@@ -141,8 +141,6 @@
       ensureReadingController({
         force: extractionMessage.force,
         locale: extractionMessage.locale,
-        debugHighlightBufferedSentences:
-          extractionMessage.debugHighlightBufferedSentences ?? false,
       });
       readingController?.start();
       exposeDebugObjects();
@@ -153,8 +151,6 @@
       const controller = ensureReadingController({
         force: extractionMessage.force,
         locale: extractionMessage.locale,
-        debugHighlightBufferedSentences:
-          extractionMessage.debugHighlightBufferedSentences ?? false,
       });
       const status = controller.getStatus();
 
@@ -301,7 +297,6 @@
   function ensureReadingController(args: {
     force?: boolean;
     locale?: string;
-    debugHighlightBufferedSentences: boolean;
   }): ScreenReaderReadingController.ReadingController {
     if (readingController && !args.force) return readingController;
 
@@ -312,9 +307,7 @@
       readingPlan: plan,
       highlightManager: getHighlightManager(),
       piperClient: createPiperClient(),
-      options: {
-        debugHighlightBufferedSentences: args.debugHighlightBufferedSentences,
-      },
+      options: {},
     });
 
     return readingController;
