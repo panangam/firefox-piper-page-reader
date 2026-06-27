@@ -43,35 +43,37 @@ namespace TextSegmentation {
     });
     const sentences: SentenceUnit[] = [];
 
-    for (const segment of sentenceSegmenter.segment(extracted.text)) {
-      const rawStart = segment.index;
-      const rawEnd = rawStart + segment.segment.length;
-      const trimmed = trimBufferRange(extracted.text, rawStart, rawEnd);
+    for (const span of extracted.spans) {
+      for (const segment of sentenceSegmenter.segment(span.text)) {
+        const rawStart = span.bufferStartOffset + segment.index;
+        const rawEnd = rawStart + segment.segment.length;
+        const trimmed = trimBufferRange(extracted.text, rawStart, rawEnd);
 
-      if (!trimmed) continue;
+        if (!trimmed) continue;
 
-      const sentenceId = sentences.length;
-      const sentenceText = extracted.text.slice(trimmed.start, trimmed.end);
-      const words = buildWordsForSentence({
-        extracted,
-        sentenceId,
-        sentenceText,
-        sentenceStartOffset: trimmed.start,
-        wordSegmenter,
-      });
-
-      sentences.push({
-        id: sentenceId,
-        text: sentenceText,
-        bufferStartOffset: trimmed.start,
-        bufferEndOffset: trimmed.end,
-        domParts: TextExtraction.bufferRangeToDomParts(
+        const sentenceId = sentences.length;
+        const sentenceText = extracted.text.slice(trimmed.start, trimmed.end);
+        const words = buildWordsForSentence({
           extracted,
-          trimmed.start,
-          trimmed.end,
-        ),
-        words,
-      });
+          sentenceId,
+          sentenceText,
+          sentenceStartOffset: trimmed.start,
+          wordSegmenter,
+        });
+
+        sentences.push({
+          id: sentenceId,
+          text: sentenceText,
+          bufferStartOffset: trimmed.start,
+          bufferEndOffset: trimmed.end,
+          domParts: TextExtraction.bufferRangeToDomParts(
+            extracted,
+            trimmed.start,
+            trimmed.end,
+          ),
+          words,
+        });
+      }
     }
 
     return {
