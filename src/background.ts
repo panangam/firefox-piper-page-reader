@@ -207,13 +207,17 @@
     }
 
     if (data.kind === "progress") {
+      if (isReaderUiActive()) return;
+
       setStatus("loading", data.message || `Loading ${data.value}%`, data.value, false);
       return;
     }
 
     if (data.kind === "ready") {
-      setStatus("ready", "Piper ready", 100, false);
       broadcastPiperPortResponse({ kind: "ready" });
+      if (!isReaderUiActive()) {
+        setStatus("ready", "Piper ready", 100, false);
+      }
       return;
     }
 
@@ -381,6 +385,14 @@
       isPlaying,
     };
     broadcast({ kind: "status", ...state });
+  }
+
+  function isReaderUiActive(): boolean {
+    return (
+      state.state === "synthesizing" ||
+      state.state === "playing" ||
+      state.state === "paused"
+    );
   }
 
   function broadcast(message: StatusMessage): void {
