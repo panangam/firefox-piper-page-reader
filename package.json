@@ -6,11 +6,20 @@
   "packageManager": "pnpm@11.3.0",
   "scripts": {
     "clean": "node scripts/clean-build.mjs",
+    "copy:assets": "node scripts/copy-build-assets.mjs",
+    "copy:assets:no-vendor": "node scripts/copy-build-assets.mjs --skip-vendor",
     "build": "pnpm run clean && tsc -p tsconfig.json && node scripts/copy-build-assets.mjs",
+    "watch:ts": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "watch:assets": "chokidar \"src/**/*.{json,html,css}\" -c \"pnpm run copy:assets:no-vendor\"",
+    "watch:firefox": "web-ext run --source-dir build --watch-ignored \"build/vendor/piper/**\"",
+    "dev": "pnpm run build && concurrently \"pnpm run watch:ts\" \"pnpm run watch:assets\" \"pnpm run watch:firefox\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/firefox-webext-browser": "^143.0.0",
-    "typescript": "^6.0.3"
+    "chokidar-cli": "^3.0.0",
+    "concurrently": "^10.0.3",
+    "typescript": "^6.0.3",
+    "web-ext": "^10.4.0"
   }
 }

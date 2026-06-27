@@ -12,7 +12,11 @@ const copies = [
   ["vendor/piper", "build/vendor/piper"],
 ];
 
+const shouldSkipVendor = process.argv.includes("--skip-vendor");
+
 for (const [from, to] of copies) {
+  if (shouldSkipVendor && from.startsWith("vendor/")) continue;
+
   const target = resolve(to);
   await mkdir(dirname(target), { recursive: true });
   await cp(resolve(from), target, { recursive: true });
