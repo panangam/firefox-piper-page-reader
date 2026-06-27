@@ -20,7 +20,6 @@
   const playPauseButton = queryElement<HTMLButtonElement>("#play-pause");
   const nextButton = queryElement<HTMLButtonElement>("#next");
   const stopButton = queryElement<HTMLButtonElement>("#stop");
-  const progress = queryElement<HTMLProgressElement>("#progress");
   const statusText = queryElement<HTMLElement>("#status");
 
   const port = browser.runtime.connect({ name: "popup" });
@@ -70,7 +69,6 @@
     playPauseButton.disabled = isLoading;
     nextButton.disabled = isLoading;
     stopButton.disabled = !isReaderActive && !isError;
-    progress.value = status.progress ?? 0;
     statusText.textContent = status.message || "Ready";
   }
 

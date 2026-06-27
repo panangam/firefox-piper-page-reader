@@ -51,10 +51,6 @@ button:disabled {
   opacity: 0.65;
 }
 
-progress {
-  width: 100%;
-}
-
 #status {
   color: color-mix(in srgb, CanvasText 75%, Canvas);
 }
