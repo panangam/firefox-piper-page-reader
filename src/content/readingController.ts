@@ -266,17 +266,22 @@ namespace ScreenReaderReadingController {
 
     function playWhenReady(sentenceId: number): void {
       const state = playbackStates.get(sentenceId);
-      if (!state) {
+      const sentence = readingPlan.sentenceById.get(sentenceId);
+      if (!state || !sentence) {
         highlightManager.clearCurrent();
         return;
       }
+
+      currentSentenceId = sentenceId;
+      currentWordId = null;
+      highlightManager.setCurrentSentence(sentence);
+      highlightManager.setCurrentWord(null);
 
       if (state.audioState === "ready") {
         playSentence(sentenceId);
         return;
       }
 
-      highlightManager.clearCurrent();
       requestAudioIfNeeded(sentenceId);
     }
 
