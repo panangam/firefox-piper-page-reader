@@ -1,4 +1,5 @@
 Treat `references/` as read-only. Do not modify these examples directly.
+Files under `references/ARCHIVE/` may be stale and should not be treated as current guidance.
 
 Main WebExtension references: described in `references/extension_examples.md`.
 
