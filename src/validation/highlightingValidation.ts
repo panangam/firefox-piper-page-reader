@@ -1,18 +1,22 @@
-{
-  type TestResult = {
+import * as ScreenReaderHighlighting from "../content/highlighting";
+import * as ScreenReaderReadingController from "../content/readingController";
+import * as TextExtraction from "../content/textExtraction";
+import * as TextSegmentation from "../content/textSegmentation";
+
+type TestResult = {
     name: string;
     passed: boolean;
     details: string;
   };
 
-  type Fixture = {
+type Fixture = {
     root: HTMLDivElement;
     extracted: TextExtraction.ExtractedDocument;
     readingPlan: TextSegmentation.ReadingPlan;
     cleanup: () => void;
   };
 
-  const resultsEl = queryRequired("#results", HTMLOListElement);
+const resultsEl = queryRequired("#results", HTMLOListElement);
   const summaryEl = queryRequired("#summary", HTMLParagraphElement);
 
   const tests: Array<() => TestResult> = [
@@ -284,4 +288,3 @@
 
     return element;
   }
-}

@@ -1,12 +1,13 @@
-namespace TextSegmentation {
-  export interface ReadingPlan {
+import * as TextExtraction from "./textExtraction";
+
+export interface ReadingPlan {
     extracted: TextExtraction.ExtractedDocument;
     locale: string;
     sentences: SentenceUnit[];
     sentenceById: Map<number, SentenceUnit>;
   }
 
-  export interface SentenceUnit {
+export interface SentenceUnit {
     id: number;
     text: string;
     bufferStartOffset: number;
@@ -15,7 +16,7 @@ namespace TextSegmentation {
     words: WordUnit[];
   }
 
-  export interface WordUnit {
+export interface WordUnit {
     id: number;
     sentenceId: number;
     text: string;
@@ -31,7 +32,7 @@ namespace TextSegmentation {
     end: number;
   };
 
-  export function buildReadingPlan(
+export function buildReadingPlan(
     extracted: TextExtraction.ExtractedDocument,
     locale: string = navigator.language,
   ): ReadingPlan {
@@ -84,7 +85,7 @@ namespace TextSegmentation {
     };
   }
 
-  export function trimBufferRange(
+export function trimBufferRange(
     text: string,
     start: number,
     end: number,
@@ -149,4 +150,3 @@ namespace TextSegmentation {
 
     return words;
   }
-}

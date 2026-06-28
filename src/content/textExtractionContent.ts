@@ -1,5 +1,10 @@
-{
-  type ExtractionSummary = {
+import * as ScreenReaderHighlighting from "./highlighting";
+import * as ScreenReaderPiperClient from "./piperClient";
+import * as ScreenReaderReadingController from "./readingController";
+import * as TextExtraction from "./textExtraction";
+import * as TextSegmentation from "./textSegmentation";
+
+type ExtractionSummary = {
     kind: "textExtractionSummary";
     text: string;
     textLength: number;
@@ -7,7 +12,7 @@
     bufferRunCount: number;
   };
 
-  type ReadingPlanSummary = {
+type ReadingPlanSummary = {
     kind: "readingPlanSummary";
     text: string;
     textLength: number;
@@ -24,7 +29,7 @@
     }>;
   };
 
-  type ReadingStatus = {
+type ReadingStatus = {
     kind: "readingStatus";
     isStopped: boolean;
     isPlaying: boolean;
@@ -34,7 +39,7 @@
     currentSentenceText: string | null;
   };
 
-  type ExtractionMessage =
+type ExtractionMessage =
     | { kind: "extractDocumentText"; force?: boolean }
     | { kind: "getTextExtractionSummary"; force?: boolean }
     | { kind: "buildReadingPlan"; force?: boolean; locale?: string }
@@ -50,7 +55,7 @@
     | { kind: "previousSentence" }
     | { kind: "getReadingStatus" };
 
-  let extractedDocument: TextExtraction.ExtractedDocument | null = null;
+let extractedDocument: TextExtraction.ExtractedDocument | null = null;
   let readingPlan: TextSegmentation.ReadingPlan | null = null;
   let highlightManager: ScreenReaderHighlighting.HighlightManager | null = null;
   let readingController: ScreenReaderReadingController.ReadingController | null = null;
@@ -338,4 +343,3 @@
       },
     });
   }
-}

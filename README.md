@@ -153,7 +153,8 @@ pnpm build
 ```
 
 Authored extension code lives in `src/`. Third-party Piper and ONNX runtime
-assets live in `vendor/piper/`. The generated Firefox-loadable extension is
+assets live in `src/public/vendor/piper/` and are copied by Vite to
+`build/vendor/piper/`. The generated Firefox-loadable extension is
 written to `build/`, then loaded from `build/manifest.json` in
 `about:debugging#/runtime/this-firefox`.
 

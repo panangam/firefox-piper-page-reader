@@ -1,17 +1,18 @@
-{
-  type TestResult = {
+import * as TextExtraction from "../content/textExtraction";
+
+type TestResult = {
     name: string;
     passed: boolean;
     details: string;
   };
 
-  type Fixture = {
+type Fixture = {
     root: HTMLDivElement;
     extracted: TextExtraction.ExtractedDocument;
     cleanup: () => void;
   };
 
-  const resultsEl = queryRequired("#results", HTMLOListElement);
+const resultsEl = queryRequired("#results", HTMLOListElement);
   const summaryEl = queryRequired("#summary", HTMLParagraphElement);
 
   const tests: Array<() => TestResult> = [
@@ -237,4 +238,3 @@
 
     return element;
   }
-}

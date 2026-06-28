@@ -209,7 +209,7 @@ declare const ort: {
       delete pendingSession[data.modelUrl];
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `Could not load the Piper voice model. Download it into vendor/piper/models first. ${message}`,
+        `Could not load the Piper voice model. Download it into src/public/vendor/piper/models first. ${message}`,
       );
     }
 
@@ -225,7 +225,7 @@ declare const ort: {
     const response = await fetch(url);
     if (!response.ok) {
       throw new Error(
-        `Could not load ${url}. Download the Piper model and JSON into vendor/piper/models first.`,
+        `Could not load ${url}. Download the Piper model and JSON into src/public/vendor/piper/models first.`,
       );
     }
     return response.json() as Promise<ModelConfig>;

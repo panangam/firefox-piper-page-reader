@@ -55,7 +55,3 @@ h1 {
   color: #1f2328;
   background: #fff;
 }
-
-::highlight(screen-reader-validation) {
-  background: rgba(255, 230, 120, 0.45);
-}

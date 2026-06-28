@@ -1,20 +1,49 @@
 import { readFile } from "node:fs/promises";
 import { expect, it } from "@jest/globals";
 import { Window } from "happy-dom";
+import ts from "typescript";
 
 const fixturePaths = [
   "tests/fixtures/text-extraction/css-custom-highlight-api-mdn.html",
   "tests/fixtures/text-extraction/screen-reader-basic-website-testing.html",
 ];
 
-const textExtractionSource = await readFile(
-  new URL("../../build/content/textExtraction.js", import.meta.url),
-  "utf8",
+const textExtractionSource = transpileForWindow(
+  await readFile(
+    new URL("../../src/content/textExtraction.ts", import.meta.url),
+    "utf8",
+  ),
+  "",
+  `window.__TextExtraction = {
+    extractDocumentText,
+    bufferRangeToDomParts,
+    domPartsToRanges,
+    findSpanAtDomPosition,
+  };`,
 );
-const textSegmentationSource = await readFile(
-  new URL("../../build/content/textSegmentation.js", import.meta.url),
-  "utf8",
+const textSegmentationSource = transpileForWindow(
+  await readFile(
+    new URL("../../src/content/textSegmentation.ts", import.meta.url),
+    "utf8",
+  ),
+  "const TextExtraction = window.__TextExtraction;",
+  "window.__TextSegmentation = { buildReadingPlan };",
 );
+
+function transpileForWindow(source, prefix = "", suffix = "") {
+  const withoutImports = source
+    .replace(/^import type .*;\n/gm, "")
+    .replace(/^import .*;\n/gm, "")
+    .replace(/\bexport /g, "");
+  const output = ts.transpileModule(withoutImports, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.None,
+    },
+  });
+
+  return `${prefix}\n${output.outputText}\n${suffix}`;
+}
 
 for (const fixturePath of fixturePaths) {
   it(`extracts non-empty text from ${fixturePath}`, async () => {
@@ -61,8 +90,6 @@ function createExtractionWindow(html) {
   window.eval(`
     ${textExtractionSource}
     ${textSegmentationSource}
-    window.__TextExtraction = TextExtraction;
-    window.__TextSegmentation = TextSegmentation;
   `);
 
   return window;

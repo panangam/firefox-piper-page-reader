@@ -1,18 +1,19 @@
-namespace ScreenReaderPiperClient {
-  export type PiperProgress = {
+import type * as TextSegmentation from "./textSegmentation";
+
+export type PiperProgress = {
     requestId?: number;
     sentenceId?: number;
     value: number;
     message?: string;
   };
 
-  export type PiperError = {
+export type PiperError = {
     requestId?: number;
     sentenceId?: number;
     message: string;
   };
 
-  export interface PiperSentenceOutput {
+export interface PiperSentenceOutput {
     requestId: number;
     sentenceId: number;
     input: string;
@@ -23,7 +24,7 @@ namespace ScreenReaderPiperClient {
     phonemeIds: number[];
   }
 
-  export interface PiperClient {
+export interface PiperClient {
     warmup(): void;
     synthesizeSentence(sentence: TextSegmentation.SentenceUnit): void;
     onOutput(callback: (output: PiperSentenceOutput) => void): void;
@@ -31,7 +32,7 @@ namespace ScreenReaderPiperClient {
     onProgress(callback: (progress: PiperProgress) => void): void;
   }
 
-  export type CreatePiperClientOptions = {
+export type CreatePiperClientOptions = {
     portName?: string;
   };
 
@@ -53,7 +54,7 @@ namespace ScreenReaderPiperClient {
       }
     | { kind: "error"; requestId?: number; message: string };
 
-  export function createPiperClient(
+export function createPiperClient(
     options: CreatePiperClientOptions = {},
   ): PiperClient {
     const requestIdToSentenceId = new Map<number, number>();
@@ -181,4 +182,3 @@ namespace ScreenReaderPiperClient {
       }
     }
   }
-}

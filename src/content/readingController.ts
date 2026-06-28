@@ -1,5 +1,8 @@
-namespace ScreenReaderReadingController {
-  export type SentenceAudioState =
+import * as ScreenReaderHighlighting from "./highlighting";
+import * as ScreenReaderPiperClient from "./piperClient";
+import * as TextSegmentation from "./textSegmentation";
+
+export type SentenceAudioState =
     | "idle"
     | "requested"
     | "ready"
@@ -7,7 +10,7 @@ namespace ScreenReaderReadingController {
     | "played"
     | "error";
 
-  export interface SentencePlaybackState {
+export interface SentencePlaybackState {
     sentenceId: number;
     audioState: SentenceAudioState;
     output?: ScreenReaderPiperClient.PiperSentenceOutput;
@@ -15,17 +18,17 @@ namespace ScreenReaderReadingController {
     error?: string;
   }
 
-  export interface WordTiming {
+export interface WordTiming {
     word: TextSegmentation.WordUnit;
     startMs: number;
     endMs: number;
   }
 
-  export interface ReadingControllerOptions {
+export interface ReadingControllerOptions {
     sentenceLookahead?: number;
   }
 
-  export interface ReadingController {
+export interface ReadingController {
     start(): void;
     pause(): void;
     resume(): void;
@@ -37,7 +40,7 @@ namespace ScreenReaderReadingController {
     playbackStates: Map<number, SentencePlaybackState>;
   }
 
-  export interface ReadingControllerStatus {
+export interface ReadingControllerStatus {
     isStopped: boolean;
     isPlaying: boolean;
     isPaused: boolean;
@@ -46,7 +49,7 @@ namespace ScreenReaderReadingController {
     currentSentenceText: string | null;
   }
 
-  export type CreateReadingControllerArgs = {
+export type CreateReadingControllerArgs = {
     readingPlan: TextSegmentation.ReadingPlan;
     highlightManager: ScreenReaderHighlighting.HighlightManager;
     piperClient: ScreenReaderPiperClient.PiperClient;
@@ -55,7 +58,7 @@ namespace ScreenReaderReadingController {
 
   const DEFAULT_SENTENCE_LOOKAHEAD = 3;
 
-  export function createReadingController(args: CreateReadingControllerArgs): ReadingController {
+export function createReadingController(args: CreateReadingControllerArgs): ReadingController {
     const {
       readingPlan,
       highlightManager,
@@ -255,6 +258,7 @@ namespace ScreenReaderReadingController {
     function playWhenReady(sentenceId: number): void {
       const state = playbackStates.get(sentenceId);
       const sentence = readingPlan.sentenceById.get(sentenceId);
+
       if (!state || !sentence) {
         highlightManager.clearCurrent();
         return;
@@ -369,7 +373,7 @@ namespace ScreenReaderReadingController {
     }
   }
 
-  export function buildApproximateWordTimings(
+export function buildApproximateWordTimings(
     sentence: TextSegmentation.SentenceUnit,
     durationMs: number,
   ): WordTiming[] {
@@ -393,7 +397,7 @@ namespace ScreenReaderReadingController {
     });
   }
 
-  export function findActiveWord(
+export function findActiveWord(
     timings: WordTiming[],
     elapsedMs: number,
   ): TextSegmentation.WordUnit | null {
@@ -410,4 +414,3 @@ namespace ScreenReaderReadingController {
     const compact = text.replace(/\s+/g, "");
     return Math.max(1, compact.length);
   }
-}

@@ -1,14 +1,16 @@
-namespace ScreenReaderHighlighting {
-  export const CURRENT_SENTENCE_HIGHLIGHT = "screen-reader-current-sentence";
-  export const CURRENT_WORD_HIGHLIGHT = "screen-reader-current-word";
-  export const BUFFERED_SENTENCE_HIGHLIGHT = "screen-reader-buffered-sentence";
-  export const EXTRACTED_TEXT_HIGHLIGHT = "screen-reader-extracted-text";
-  export const EXTRACTED_TEXT_START_HIGHLIGHT =
+import * as TextExtraction from "./textExtraction";
+import * as TextSegmentation from "./textSegmentation";
+
+export const CURRENT_SENTENCE_HIGHLIGHT = "screen-reader-current-sentence";
+export const CURRENT_WORD_HIGHLIGHT = "screen-reader-current-word";
+export const BUFFERED_SENTENCE_HIGHLIGHT = "screen-reader-buffered-sentence";
+export const EXTRACTED_TEXT_HIGHLIGHT = "screen-reader-extracted-text";
+export const EXTRACTED_TEXT_START_HIGHLIGHT =
     "screen-reader-extracted-text-start";
 
   const HIGHLIGHT_STYLE_ID = "screen-reader-highlight-style";
 
-  export interface HighlightManager {
+export interface HighlightManager {
     setCurrentSentence(sentence: TextSegmentation.SentenceUnit | null): void;
     setCurrentWord(word: TextSegmentation.WordUnit | null): void;
     setBufferedSentences(sentences: TextSegmentation.SentenceUnit[]): void;
@@ -19,7 +21,7 @@ namespace ScreenReaderHighlighting {
     clearAll(): void;
   }
 
-  export function createHighlightManager(): HighlightManager {
+export function createHighlightManager(): HighlightManager {
     installHighlightStyles();
 
     return {
@@ -83,7 +85,7 @@ namespace ScreenReaderHighlighting {
     };
   }
 
-  export function installHighlightStyles(): void {
+export function installHighlightStyles(): void {
     if (document.getElementById(HIGHLIGHT_STYLE_ID)) return;
 
     const style = document.createElement("style");
@@ -113,7 +115,7 @@ namespace ScreenReaderHighlighting {
     document.documentElement.append(style);
   }
 
-  export function supportsCustomHighlights(): boolean {
+export function supportsCustomHighlights(): boolean {
     return "highlights" in CSS && "Highlight" in window;
   }
 
@@ -137,4 +139,3 @@ namespace ScreenReaderHighlighting {
 
     CSS.highlights.delete(name);
   }
-}

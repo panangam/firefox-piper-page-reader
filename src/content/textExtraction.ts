@@ -1,5 +1,4 @@
-namespace TextExtraction {
-  export interface ExtractedDocument {
+export interface ExtractedDocument {
     root: Element;
     text: string;
     spans: TextSpan[];
@@ -7,7 +6,7 @@ namespace TextExtraction {
     nodeToSpanIds: WeakMap<Text, number[]>;
   }
 
-  export interface TextSpan {
+export interface TextSpan {
     id: number;
     node: Text;
     parentElement: Element | null;
@@ -19,9 +18,9 @@ namespace TextExtraction {
     bufferEndOffset: number;
   }
 
-  export type BufferRun = TextBufferRun | SeparatorBufferRun;
+export type BufferRun = TextBufferRun | SeparatorBufferRun;
 
-  export interface TextBufferRun {
+export interface TextBufferRun {
     kind: "text";
     spanId: number;
     node: Text;
@@ -31,14 +30,14 @@ namespace TextExtraction {
     bufferEndOffset: number;
   }
 
-  export interface SeparatorBufferRun {
+export interface SeparatorBufferRun {
     kind: "separator";
     text: string;
     bufferStartOffset: number;
     bufferEndOffset: number;
   }
 
-  export interface DomRangePart {
+export interface DomRangePart {
     node: Text;
     nodeStartOffset: number;
     nodeEndOffset: number;
@@ -65,7 +64,7 @@ namespace TextExtraction {
     "[inert]",
   ].join(",");
 
-  export function extractDocumentText(root: Element = document.body): ExtractedDocument {
+export function extractDocumentText(root: Element = document.body): ExtractedDocument {
     const textParts: string[] = [];
     const spans: TextSpan[] = [];
     const bufferRuns: BufferRun[] = [];
@@ -151,7 +150,7 @@ namespace TextExtraction {
     };
   }
 
-  export function bufferRangeToDomParts(
+export function bufferRangeToDomParts(
     extracted: ExtractedDocument,
     startOffset: number,
     endOffset: number,
@@ -188,7 +187,7 @@ namespace TextExtraction {
     return parts;
   }
 
-  export function domPartsToRanges(parts: DomRangePart[]): Range[] {
+export function domPartsToRanges(parts: DomRangePart[]): Range[] {
     return parts.map((part) => {
       const range = part.node.ownerDocument.createRange();
       range.setStart(part.node, part.nodeStartOffset);
@@ -197,7 +196,7 @@ namespace TextExtraction {
     });
   }
 
-  export function findSpanAtDomPosition(
+export function findSpanAtDomPosition(
     extracted: ExtractedDocument,
     node: Node,
     offset: number,
@@ -220,7 +219,7 @@ namespace TextExtraction {
     return null;
   }
 
-  export function shouldAcceptTextNode(node: Text): boolean {
+export function shouldAcceptTextNode(node: Text): boolean {
     if (!/\S/.test(node.data)) return false;
     if (!node.isConnected) return false;
 
@@ -232,7 +231,7 @@ namespace TextExtraction {
     return textNodeHasClientRects(node);
   }
 
-  export function isVisibleElement(el: Element): boolean {
+export function isVisibleElement(el: Element): boolean {
     const view = el.ownerDocument.defaultView;
     if (!view) return false;
 
@@ -245,7 +244,7 @@ namespace TextExtraction {
     return true;
   }
 
-  export function textNodeHasClientRects(node: Text): boolean {
+export function textNodeHasClientRects(node: Text): boolean {
     const range = node.ownerDocument.createRange();
 
     try {
@@ -256,7 +255,7 @@ namespace TextExtraction {
     }
   }
 
-  export function getTrimmedOffsets(text: string): TrimmedText | null {
+export function getTrimmedOffsets(text: string): TrimmedText | null {
     const match = /\S(?:[\s\S]*\S)?/.exec(text);
     if (!match) return null;
 
@@ -282,4 +281,3 @@ namespace TextExtraction {
     for (const part of parts) length += part.length;
     return length;
   }
-}

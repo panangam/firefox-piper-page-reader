@@ -1,5 +1,4 @@
-{
-  type PlaybackState =
+type PlaybackState =
     | "idle"
     | "loading"
     | "ready"
@@ -8,7 +7,7 @@
     | "paused"
     | "error";
 
-  type StatusMessage = {
+type StatusMessage = {
     kind: "status";
     state: PlaybackState;
     message: string;
@@ -16,7 +15,7 @@
     isPlaying: boolean;
   };
 
-  const previousButton = queryElement<HTMLButtonElement>("#previous");
+const previousButton = queryElement<HTMLButtonElement>("#previous");
   const playPauseButton = queryElement<HTMLButtonElement>("#play-pause");
   const nextButton = queryElement<HTMLButtonElement>("#next");
   const stopButton = queryElement<HTMLButtonElement>("#stop");
@@ -108,4 +107,3 @@
     if (!element) throw new Error(`Missing required popup element: ${selector}`);
     return element;
   }
-}
