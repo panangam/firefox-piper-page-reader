@@ -108,6 +108,21 @@ export function trimBufferRange(
     };
   }
 
+export function findFirstSentenceForSpan(
+    plan: ReadingPlan,
+    span: TextExtraction.TextSpan,
+  ): SentenceUnit | null {
+    for (const sentence of plan.sentences) {
+      const overlapsSpan =
+        sentence.bufferEndOffset > span.bufferStartOffset &&
+        sentence.bufferStartOffset < span.bufferEndOffset;
+
+      if (overlapsSpan) return sentence;
+    }
+
+    return null;
+  }
+
   function buildWordsForSentence(args: {
     extracted: TextExtraction.ExtractedDocument;
     wordSegmenter: Intl.Segmenter;

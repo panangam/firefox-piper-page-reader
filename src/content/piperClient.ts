@@ -26,7 +26,8 @@ export interface PiperSentenceOutput {
 
 export interface PiperClient {
     warmup(): void;
-    synthesizeSentence(sentence: TextSegmentation.SentenceUnit): void;
+    synthesizeSentence(sentence: TextSegmentation.SentenceUnit): number;
+    clearPendingRequests(): void;
     onOutput(callback: (output: PiperSentenceOutput) => void): void;
     onError(callback: (error: PiperError) => void): void;
     onProgress(callback: (progress: PiperProgress) => void): void;
@@ -79,6 +80,12 @@ export function createPiperClient(
           requestId,
           input: sentence.text,
         });
+
+        return requestId;
+      },
+
+      clearPendingRequests() {
+        requestIdToSentenceId.clear();
       },
 
       onOutput(callback) {

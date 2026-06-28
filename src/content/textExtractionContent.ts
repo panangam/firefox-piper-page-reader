@@ -241,8 +241,6 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
   }
 
   function handleDocumentClick(event: MouseEvent): void {
-    if (!debugHighlightExtractedText) return;
-
     if (!extractedDocument) {
       extractedDocument = extractCurrentDocument();
     }
@@ -252,8 +250,26 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
       event.clientX,
       event.clientY,
     );
-    getHighlightManager().setClickedSpan(extractedDocument, clickedSpan);
+
+    if (debugHighlightExtractedText) {
+      getHighlightManager().setClickedSpan(extractedDocument, clickedSpan);
+    }
+
+    playFromClickedSpanIfReading();
     exposeDebugObjects();
+  }
+
+  function playFromClickedSpanIfReading(): void {
+    if (!clickedSpan || !readingController) return;
+
+    const status = readingController.getStatus();
+    if (status.isStopped) return;
+
+    const plan = getOrBuildReadingPlan();
+    const sentence = TextSegmentation.findFirstSentenceForSpan(plan, clickedSpan);
+    if (!sentence) return;
+
+    readingController.startAtSentence(sentence.id);
   }
 
   function summarize(extracted: TextExtraction.ExtractedDocument): ExtractionSummary {
