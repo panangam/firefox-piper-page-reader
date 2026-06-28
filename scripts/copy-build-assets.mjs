@@ -2,7 +2,6 @@ import { cp, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 const copies = [
-  ["src/manifest.json", "build/manifest.json"],
   ["src/popup/popup.html", "build/popup/popup.html"],
   ["src/popup/popup.css", "build/popup/popup.css"],
   ["src/validation/text-extraction.html", "build/validation/text-extraction.html"],

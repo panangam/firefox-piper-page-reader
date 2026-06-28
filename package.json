@@ -8,11 +8,12 @@
     "clean": "node scripts/clean-build.mjs",
     "copy:assets": "node scripts/copy-build-assets.mjs",
     "copy:assets:no-vendor": "node scripts/copy-build-assets.mjs --skip-vendor",
-    "build": "pnpm run clean && tsc -p tsconfig.json && node scripts/copy-build-assets.mjs",
-    "watch:ts": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json && vite build && node scripts/copy-build-assets.mjs",
+    "watch:ts": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "watch:vite": "vite build --watch",
     "watch:assets": "chokidar \"src/**/*.{json,html,css}\" -c \"pnpm run copy:assets:no-vendor\"",
     "watch:firefox": "web-ext run --source-dir build --watch-ignored \"build/vendor/piper/**\" --start-url \"file://$PWD/tests/fixtures/text-extraction/css-custom-highlight-api-mdn.html\" --start-url \"file://$PWD/tests/fixtures/text-extraction/screen-reader-basic-website-testing.html\"",
-    "dev": "pnpm run build && concurrently \"pnpm run watch:ts\" \"pnpm run watch:assets\" \"pnpm run watch:firefox\"",
+    "dev": "pnpm run build && concurrently \"pnpm run watch:ts\" \"pnpm run watch:vite\" \"pnpm run watch:assets\" \"pnpm run watch:firefox\"",
     "test": "pnpm run build && node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -23,6 +24,8 @@
     "happy-dom": "^20.10.6",
     "jest": "^30.4.2",
     "typescript": "^6.0.3",
+    "vite": "^8.1.0",
+    "vite-plugin-web-extension": "^4.5.1",
     "web-ext": "^10.4.0"
   }
 }

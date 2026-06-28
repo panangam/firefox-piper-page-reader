@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "none",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "ignoreDeprecations": "6.0",
     "lib": ["ES2022", "DOM", "WebWorker"],
     "types": ["firefox-webext-browser"],
