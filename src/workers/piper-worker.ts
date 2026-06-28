@@ -38,6 +38,7 @@ declare const ort: {
     requestId: number;
     input: string;
     speakerId: number | null;
+    speed: number;
   } & PiperUrls;
 
   type WorkerRequest = WarmupRequest | SynthesizeRequest;
@@ -160,7 +161,7 @@ declare const ort: {
       input_lengths: new ort.Tensor("int64", [phonemeIds.length]),
       scales: new ort.Tensor("float32", [
         modelConfig.inference.noise_scale,
-        modelConfig.inference.length_scale,
+        modelConfig.inference.length_scale / data.speed,
         modelConfig.inference.noise_w,
       ]),
     };

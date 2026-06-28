@@ -53,6 +53,7 @@ type ExtractionMessage =
     | { kind: "stopReading" }
     | { kind: "nextSentence" }
     | { kind: "previousSentence" }
+    | { kind: "setPlaybackSpeed"; playbackSpeed: number }
     | { kind: "getReadingStatus" };
 
 let extractedDocument: TextExtraction.ExtractedDocument | null = null;
@@ -61,10 +62,12 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
   let readingController: ScreenReaderReadingController.ReadingController | null = null;
   let clickedSpan: TextExtraction.TextSpan | null = null;
   let debugHighlightExtractedText = true;
+  let playbackSpeed = 1;
 
   const DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY = "debugHighlightExtractedText";
+  const PLAYBACK_SPEED_KEY = "playbackSpeed";
 
-  void initializeDebugHighlightExtractedText();
+  void initializeReaderSettings();
 
   document.addEventListener("click", handleDocumentClick, {
     capture: true,
@@ -74,12 +77,25 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
   browser.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
 
-    const change = changes[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY];
-    if (!change) return;
+    const debugChange = changes[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY];
 
-    debugHighlightExtractedText =
-      typeof change.newValue === "boolean" ? change.newValue : true;
-    updateDebugExtractedTextHighlight();
+    if (debugChange) {
+      debugHighlightExtractedText =
+        typeof debugChange.newValue === "boolean" ? debugChange.newValue : true;
+      updateDebugExtractedTextHighlight();
+    }
+
+    const playbackSpeedChange = changes[PLAYBACK_SPEED_KEY];
+
+    if (playbackSpeedChange) {
+      playbackSpeed =
+        typeof playbackSpeedChange.newValue === "number" &&
+        Number.isFinite(playbackSpeedChange.newValue) &&
+        playbackSpeedChange.newValue > 0
+          ? playbackSpeedChange.newValue
+          : 1;
+      readingController?.setPlaybackRate(playbackSpeed);
+    }
   });
 
   browser.runtime.onMessage.addListener((message: unknown) => {
@@ -189,6 +205,13 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
       return Promise.resolve(getReadingStatus());
     }
 
+    if (extractionMessage.kind === "setPlaybackSpeed") {
+      playbackSpeed = extractionMessage.playbackSpeed;
+      readingController?.setPlaybackRate(playbackSpeed);
+      exposeDebugObjects();
+      return Promise.resolve(getReadingStatus());
+    }
+
     if (extractionMessage.kind === "stopReading") {
       readingController?.stop();
       readingController = null;
@@ -213,12 +236,21 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
     return TextExtraction.extractDocumentText(document.body);
   }
 
-  async function initializeDebugHighlightExtractedText(): Promise<void> {
-    const stored = await browser.storage.local.get(DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY);
+  async function initializeReaderSettings(): Promise<void> {
+    const stored = await browser.storage.local.get([
+      DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY,
+      PLAYBACK_SPEED_KEY,
+    ]);
     debugHighlightExtractedText =
       typeof stored[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY] === "boolean"
         ? stored[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY]
         : true;
+    playbackSpeed =
+      typeof stored[PLAYBACK_SPEED_KEY] === "number" &&
+      Number.isFinite(stored[PLAYBACK_SPEED_KEY]) &&
+      stored[PLAYBACK_SPEED_KEY] > 0
+        ? stored[PLAYBACK_SPEED_KEY]
+        : 1;
 
     updateDebugExtractedTextHighlight();
   }
@@ -352,7 +384,7 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
       readingPlan: plan,
       highlightManager: getHighlightManager(),
       piperClient: createPiperClient(),
-      options: {},
+      options: { playbackRate: playbackSpeed },
     });
 
     return readingController;

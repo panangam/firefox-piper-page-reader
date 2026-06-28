@@ -19,15 +19,20 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
   const playPauseButton = queryElement<HTMLButtonElement>("#play-pause");
   const nextButton = queryElement<HTMLButtonElement>("#next");
   const stopButton = queryElement<HTMLButtonElement>("#stop");
+  const speechSpeedInput = queryElement<HTMLInputElement>("#speech-speed");
+  const playbackSpeedInput = queryElement<HTMLInputElement>("#playback-speed");
   const debugHighlightExtractedTextInput = queryElement<HTMLInputElement>(
     "#debug-highlight-extracted-text",
   );
   const statusText = queryElement<HTMLElement>("#status");
 
   const DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY = "debugHighlightExtractedText";
+  const SPEECH_SPEED_KEY = "speechSpeed";
+  const PLAYBACK_SPEED_KEY = "playbackSpeed";
+  const DEFAULT_SPEED = 1;
   const port = browser.runtime.connect({ name: "popup" });
 
-  void initializeDebugSettings();
+  void initializeSettings();
 
   previousButton.addEventListener("click", () => {
     port.postMessage({ kind: "previousSentence" });
@@ -47,6 +52,14 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
 
   debugHighlightExtractedTextInput.addEventListener("change", () => {
     void setDebugHighlightExtractedText(debugHighlightExtractedTextInput.checked);
+  });
+
+  speechSpeedInput.addEventListener("change", () => {
+    void setSpeedSetting(SPEECH_SPEED_KEY, speechSpeedInput);
+  });
+
+  playbackSpeedInput.addEventListener("change", () => {
+    void setSpeedSetting(PLAYBACK_SPEED_KEY, playbackSpeedInput);
   });
 
   port.onMessage.addListener((message) => {
@@ -88,18 +101,47 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
     stopButton.disabled = disabled;
   }
 
-  async function initializeDebugSettings(): Promise<void> {
-    const stored = await browser.storage.local.get(DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY);
+  async function initializeSettings(): Promise<void> {
+    const stored = await browser.storage.local.get([
+      DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY,
+      SPEECH_SPEED_KEY,
+      PLAYBACK_SPEED_KEY,
+    ]);
     debugHighlightExtractedTextInput.checked =
       typeof stored[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY] === "boolean"
         ? stored[DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY]
         : true;
+    speechSpeedInput.value =
+      typeof stored[SPEECH_SPEED_KEY] === "number"
+        ? String(stored[SPEECH_SPEED_KEY])
+        : String(DEFAULT_SPEED);
+    playbackSpeedInput.value =
+      typeof stored[PLAYBACK_SPEED_KEY] === "number"
+        ? String(stored[PLAYBACK_SPEED_KEY])
+        : String(DEFAULT_SPEED);
   }
 
   async function setDebugHighlightExtractedText(enabled: boolean): Promise<void> {
     await browser.storage.local.set({
       [DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY]: enabled,
     });
+  }
+
+  async function setSpeedSetting(
+    storageKey: string,
+    input: HTMLInputElement,
+  ): Promise<void> {
+    const speed = parseSpeed(input.value);
+    input.value = String(speed);
+
+    await browser.storage.local.set({
+      [storageKey]: speed,
+    });
+  }
+
+  function parseSpeed(value: string): number {
+    const speed = Number(value);
+    return Number.isFinite(speed) && speed > 0 ? speed : DEFAULT_SPEED;
   }
 
   function queryElement<T extends Element>(selector: string): T {

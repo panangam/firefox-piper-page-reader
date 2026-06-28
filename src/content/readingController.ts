@@ -27,6 +27,7 @@ export interface WordTiming {
 
 export interface ReadingControllerOptions {
     sentenceLookahead?: number;
+    playbackRate?: number;
   }
 
 export interface ReadingController {
@@ -38,6 +39,7 @@ export interface ReadingController {
     jumpToSentence(sentenceId: number): void;
     nextSentence(): void;
     previousSentence(): void;
+    setPlaybackRate(playbackRate: number): void;
     getStatus(): ReadingControllerStatus;
     playbackStates: Map<number, SentencePlaybackState>;
   }
@@ -59,6 +61,7 @@ export type CreateReadingControllerArgs = {
   };
 
   const DEFAULT_SENTENCE_LOOKAHEAD = 3;
+  const DEFAULT_PLAYBACK_RATE = 1;
 
 export function createReadingController(args: CreateReadingControllerArgs): ReadingController {
     const {
@@ -70,12 +73,14 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
     const sentenceLookahead = options.sentenceLookahead ?? DEFAULT_SENTENCE_LOOKAHEAD;
     const playbackStates = new Map<number, SentencePlaybackState>();
     const audio = new Audio();
+    let playbackRate = options.playbackRate ?? DEFAULT_PLAYBACK_RATE;
     let currentSentenceId = 0;
     let bufferCursor = 0;
     let currentWordId: number | null = null;
     let wordHighlightFrameId: number | null = null;
     let stopped = true;
     let pausedByUser = false;
+    audio.playbackRate = playbackRate;
 
     piperClient.onOutput((output) => {
       const state = playbackStates.get(output.sentenceId);
@@ -224,6 +229,11 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
         this.jumpToSentence(previousSentenceId);
       },
 
+      setPlaybackRate(nextPlaybackRate) {
+        playbackRate = nextPlaybackRate;
+        audio.playbackRate = playbackRate;
+      },
+
       getStatus() {
         const currentSentence =
           readingPlan.sentenceById.get(currentSentenceId) ?? null;
@@ -320,6 +330,7 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
 
       audio.src = state.output.objectUrl;
       audio.currentTime = 0;
+      audio.playbackRate = playbackRate;
       startWordHighlightLoop(state);
       void audio.play();
     }

@@ -51,10 +51,26 @@ button:disabled {
   opacity: 0.65;
 }
 
+.setting-control,
 .debug-control {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.setting-control {
+  justify-content: space-between;
+}
+
+.setting-control input {
+  width: 72px;
+  box-sizing: border-box;
+  border: 1px solid FieldText;
+  border-radius: 4px;
+  padding: 4px 6px;
+  color: FieldText;
+  background: Field;
+  font: inherit;
 }
 
 #status {

@@ -82,6 +82,7 @@
         requestId: number;
         input: string;
         speakerId: number | null;
+        speed: number;
       } & PiperUrls);
 
   type WorkerResponse =
@@ -115,6 +116,8 @@
 
   const DEFAULT_SETTINGS = {
     debugHighlightExtractedText: true,
+    speechSpeed: 1,
+    playbackSpeed: 1,
   };
 
   const popupPorts = new Set<browser.runtime.Port>();
@@ -163,7 +166,7 @@
     piperPorts.add(port);
 
     port.onMessage.addListener((message) => {
-      handlePiperPortMessage(port, message as PiperPortMessage);
+      void handlePiperPortMessage(port, message as PiperPortMessage);
     });
 
     port.onDisconnect.addListener(() => {
@@ -187,9 +190,23 @@
 
   async function ensureStoredSettings(): Promise<void> {
     const storedSettings = await browser.storage.local.get();
+    const nextSettings: Partial<typeof DEFAULT_SETTINGS> = {};
 
     if (typeof storedSettings.debugHighlightExtractedText !== "boolean") {
-      await browser.storage.local.set(DEFAULT_SETTINGS);
+      nextSettings.debugHighlightExtractedText =
+        DEFAULT_SETTINGS.debugHighlightExtractedText;
+    }
+
+    if (typeof storedSettings.speechSpeed !== "number") {
+      nextSettings.speechSpeed = DEFAULT_SETTINGS.speechSpeed;
+    }
+
+    if (typeof storedSettings.playbackSpeed !== "number") {
+      nextSettings.playbackSpeed = DEFAULT_SETTINGS.playbackSpeed;
+    }
+
+    if (Object.keys(nextSettings).length) {
+      await browser.storage.local.set(nextSettings);
     }
   }
 
@@ -312,10 +329,10 @@
     setStatus("synthesizing", `Preparing sentence ${position}`, 45, true);
   }
 
-  function handlePiperPortMessage(
+  async function handlePiperPortMessage(
     port: browser.runtime.Port,
     message: PiperPortMessage,
-  ): void {
+  ): Promise<void> {
     if (message.kind === "warmup") {
       postWorkerMessage({
         kind: "warmup",
@@ -335,6 +352,7 @@
       requestId: workerRequestId,
       input: message.input,
       speakerId: VOICE.speakerId,
+      speed: await getSpeechSpeed(),
       ...piperUrls(),
     });
   }
@@ -433,5 +451,13 @@
   function allocateWorkerRequestId(): number {
     nextWorkerRequestId += 1;
     return nextWorkerRequestId;
+  }
+
+  async function getSpeechSpeed(): Promise<number> {
+    const stored = await browser.storage.local.get("speechSpeed");
+    const speed = stored.speechSpeed;
+    return typeof speed === "number" && Number.isFinite(speed) && speed > 0
+      ? speed
+      : DEFAULT_SETTINGS.speechSpeed;
   }
 }
