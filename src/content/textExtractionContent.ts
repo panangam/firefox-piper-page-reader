@@ -59,11 +59,17 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
   let readingPlan: TextSegmentation.ReadingPlan | null = null;
   let highlightManager: ScreenReaderHighlighting.HighlightManager | null = null;
   let readingController: ScreenReaderReadingController.ReadingController | null = null;
+  let clickedSpan: TextExtraction.TextSpan | null = null;
   let debugHighlightExtractedText = true;
 
   const DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY = "debugHighlightExtractedText";
 
   void initializeDebugHighlightExtractedText();
+
+  document.addEventListener("click", handleDocumentClick, {
+    capture: true,
+    passive: true,
+  });
 
   browser.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
@@ -220,6 +226,7 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
   function updateDebugExtractedTextHighlight(): void {
     if (!debugHighlightExtractedText) {
       getHighlightManager().clearExtractedDocument();
+      getHighlightManager().clearClickedSpan();
       exposeDebugObjects();
       return;
     }
@@ -229,6 +236,23 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
     }
 
     getHighlightManager().setExtractedDocument(extractedDocument);
+    getHighlightManager().setClickedSpan(extractedDocument, clickedSpan);
+    exposeDebugObjects();
+  }
+
+  function handleDocumentClick(event: MouseEvent): void {
+    if (!debugHighlightExtractedText) return;
+
+    if (!extractedDocument) {
+      extractedDocument = extractCurrentDocument();
+    }
+
+    clickedSpan = TextExtraction.findSpanAtPoint(
+      extractedDocument,
+      event.clientX,
+      event.clientY,
+    );
+    getHighlightManager().setClickedSpan(extractedDocument, clickedSpan);
     exposeDebugObjects();
   }
 
@@ -336,6 +360,7 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
     Object.assign(window, {
       screenReaderDebug: {
         extracted: extractedDocument,
+        clickedSpan,
         readingPlan,
         highlightManager,
         readingController,

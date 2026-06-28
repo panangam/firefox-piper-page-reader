@@ -43,6 +43,11 @@ export interface DomRangePart {
     nodeEndOffset: number;
   }
 
+export interface DomPoint {
+    node: Node;
+    offset: number;
+  }
+
   type TrimmedText = {
     trimmedText: string;
     startOffset: number;
@@ -214,6 +219,54 @@ export function findSpanAtDomPosition(
       if (offset >= span.nodeStartOffset && offset <= span.nodeEndOffset) {
         return span;
       }
+    }
+
+    return null;
+  }
+
+export function findSpanAtPoint(
+    extracted: ExtractedDocument,
+    clientX: number,
+    clientY: number,
+  ): TextSpan | null {
+    const point = findDomPointAtClientPosition(
+      extracted.root.ownerDocument,
+      clientX,
+      clientY,
+    );
+
+    return point
+      ? findSpanAtDomPosition(extracted, point.node, point.offset)
+      : null;
+  }
+
+export function findDomPointAtClientPosition(
+    ownerDocument: Document,
+    clientX: number,
+    clientY: number,
+  ): DomPoint | null {
+    const documentWithCaret = ownerDocument as Document & {
+      caretPositionFromPoint?(
+        clientX: number,
+        clientY: number,
+      ): { offsetNode: Node; offset: number } | null;
+      caretRangeFromPoint?(clientX: number, clientY: number): Range | null;
+    };
+
+    const position = documentWithCaret.caretPositionFromPoint?.(clientX, clientY);
+    if (position) {
+      return {
+        node: position.offsetNode,
+        offset: position.offset,
+      };
+    }
+
+    const range = documentWithCaret.caretRangeFromPoint?.(clientX, clientY);
+    if (range) {
+      return {
+        node: range.startContainer,
+        offset: range.startOffset,
+      };
     }
 
     return null;

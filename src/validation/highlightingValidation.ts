@@ -26,6 +26,7 @@ const resultsEl = queryRequired("#results", HTMLOListElement);
     testCurrentSentenceHighlight,
     testCurrentWordHighlight,
     testBufferedSentenceHighlight,
+    testClickedSpanHighlight,
     testDuplicateSentences,
     testApproximateWordTimings,
     testStopCleanup,
@@ -137,6 +138,28 @@ const resultsEl = queryRequired("#results", HTMLOListElement);
     }
   }
 
+  function testClickedSpanHighlight(): TestResult {
+    requireHighlights();
+    const fixture = createFixture("<p>Hello <em>beautiful</em> world.</p>");
+    const manager = ScreenReaderHighlighting.createHighlightManager();
+
+    try {
+      const span = fixture.extracted.spans[1] ?? null;
+      assert(span, "expected second extracted span");
+
+      manager.setClickedSpan(fixture.extracted, span);
+      assert(
+        CSS.highlights.has(ScreenReaderHighlighting.CLICKED_TEXT_SPAN_HIGHLIGHT),
+        "clicked span highlight should be registered",
+      );
+
+      return pass("Clicked span highlight", span.text);
+    } finally {
+      manager.clearAll();
+      fixture.cleanup();
+    }
+  }
+
   function testDuplicateSentences(): TestResult {
     const fixture = createFixture("<p>Yes. Yes. Yes.</p>");
 
@@ -203,6 +226,10 @@ const resultsEl = queryRequired("#results", HTMLOListElement);
       assert(
         !CSS.highlights.has(ScreenReaderHighlighting.BUFFERED_SENTENCE_HIGHLIGHT),
         "buffered sentence highlight should be cleared",
+      );
+      assert(
+        !CSS.highlights.has(ScreenReaderHighlighting.CLICKED_TEXT_SPAN_HIGHLIGHT),
+        "clicked span highlight should be cleared",
       );
 
       return pass("Stop cleanup", "all highlight sets removed");

@@ -7,6 +7,7 @@ export const BUFFERED_SENTENCE_HIGHLIGHT = "screen-reader-buffered-sentence";
 export const EXTRACTED_TEXT_HIGHLIGHT = "screen-reader-extracted-text";
 export const EXTRACTED_TEXT_START_HIGHLIGHT =
     "screen-reader-extracted-text-start";
+export const CLICKED_TEXT_SPAN_HIGHLIGHT = "screen-reader-clicked-text-span";
 
   const HIGHLIGHT_STYLE_ID = "screen-reader-highlight-style";
 
@@ -15,7 +16,12 @@ export interface HighlightManager {
     setCurrentWord(word: TextSegmentation.WordUnit | null): void;
     setBufferedSentences(sentences: TextSegmentation.SentenceUnit[]): void;
     setExtractedDocument(extracted: TextExtraction.ExtractedDocument | null): void;
+    setClickedSpan(
+      extracted: TextExtraction.ExtractedDocument,
+      span: TextExtraction.TextSpan | null,
+    ): void;
     clearExtractedDocument(): void;
+    clearClickedSpan(): void;
     clearBufferedSentences(): void;
     clearCurrent(): void;
     clearAll(): void;
@@ -61,9 +67,24 @@ export function createHighlightManager(): HighlightManager {
         setHighlightFromDomParts(EXTRACTED_TEXT_START_HIGHLIGHT, startParts);
       },
 
+      setClickedSpan(extracted, span) {
+        const parts = span
+          ? TextExtraction.bufferRangeToDomParts(
+              extracted,
+              span.bufferStartOffset,
+              span.bufferEndOffset,
+            )
+          : [];
+        setHighlightFromDomParts(CLICKED_TEXT_SPAN_HIGHLIGHT, parts);
+      },
+
       clearExtractedDocument() {
         deleteHighlight(EXTRACTED_TEXT_HIGHLIGHT);
         deleteHighlight(EXTRACTED_TEXT_START_HIGHLIGHT);
+      },
+
+      clearClickedSpan() {
+        deleteHighlight(CLICKED_TEXT_SPAN_HIGHLIGHT);
       },
 
       clearBufferedSentences() {
@@ -81,6 +102,7 @@ export function createHighlightManager(): HighlightManager {
         deleteHighlight(BUFFERED_SENTENCE_HIGHLIGHT);
         deleteHighlight(EXTRACTED_TEXT_HIGHLIGHT);
         deleteHighlight(EXTRACTED_TEXT_START_HIGHLIGHT);
+        deleteHighlight(CLICKED_TEXT_SPAN_HIGHLIGHT);
       },
     };
   }
@@ -101,6 +123,10 @@ export function installHighlightStyles(): void {
 
       ::highlight(${EXTRACTED_TEXT_START_HIGHLIGHT}) {
         background-color: rgba(255, 80, 180, 0.75);
+      }
+
+      ::highlight(${CLICKED_TEXT_SPAN_HIGHLIGHT}) {
+        background-color: rgba(80, 255, 245, 0.55);
       }
 
       ::highlight(${CURRENT_SENTENCE_HIGHLIGHT}) {
