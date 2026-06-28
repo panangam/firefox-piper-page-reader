@@ -71,6 +71,7 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
     const playbackStates = new Map<number, SentencePlaybackState>();
     const audio = new Audio();
     let currentSentenceId = 0;
+    let bufferCursor = 0;
     let currentWordId: number | null = null;
     let wordHighlightFrameId: number | null = null;
     let stopped = true;
@@ -90,13 +91,9 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
       state.audioState = "ready";
       state.requestId = undefined;
 
-      if (output.sentenceId === currentSentenceId && audio.paused && !pausedByUser) {
-        playSentence(output.sentenceId);
-      } else {
-        updateBufferedSentenceHighlights();
-      }
-
-      requestLookaheadAudio();
+      tryPlayCurrent();
+      fillBufferWindow();
+      updateBufferedSentenceHighlights();
     });
 
     piperClient.onError((error) => {
@@ -116,9 +113,9 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
 
       currentSentenceId += 1;
 
-      requestLookaheadAudio();
+      tryPlayCurrent();
+      fillBufferWindow();
       updateBufferedSentenceHighlights();
-      playWhenReady(currentSentenceId);
     });
 
     audio.addEventListener("pause", () => {
@@ -143,9 +140,10 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
         pausedByUser = false;
         initializePlaybackStates();
         currentSentenceId = 0;
+        bufferCursor = currentSentenceId;
         piperClient.warmup();
-        requestLookaheadAudio();
-        playWhenReady(currentSentenceId);
+        fillBufferWindow();
+        tryPlayCurrent();
       },
 
       pause() {
@@ -162,7 +160,8 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
         pausedByUser = false;
 
         if (!audio.src) {
-          playWhenReady(currentSentenceId);
+          tryPlayCurrent();
+          fillBufferWindow();
           return;
         }
 
@@ -179,9 +178,10 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
         pausedByUser = false;
         initializePlaybackStates();
         currentSentenceId = sentenceId;
+        bufferCursor = currentSentenceId;
         piperClient.warmup();
-        requestLookaheadAudio();
-        playWhenReady(currentSentenceId);
+        fillBufferWindow();
+        tryPlayCurrent();
       },
 
       jumpToSentence(sentenceId) {
@@ -197,11 +197,12 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
         highlightManager.clearCurrent();
         highlightManager.clearBufferedSentences();
         currentSentenceId = sentenceId;
+        bufferCursor = currentSentenceId;
         currentWordId = null;
         resetPlaybackStatesForJump();
 
-        requestLookaheadAudio();
-        playWhenReady(currentSentenceId);
+        fillBufferWindow();
+        tryPlayCurrent();
       },
 
       nextSentence() {
@@ -243,13 +244,10 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
       }
     }
 
-    function requestLookaheadAudio(): void {
-      for (
-        let sentenceId = currentSentenceId;
-        sentenceId < currentSentenceId + sentenceLookahead;
-        sentenceId += 1
-      ) {
-        requestAudioIfNeeded(sentenceId);
+    function fillBufferWindow(): void {
+      while (bufferCursor < currentSentenceId + sentenceLookahead) {
+        requestAudioIfNeeded(bufferCursor);
+        bufferCursor += 1;
       }
     }
 
@@ -277,26 +275,27 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
       highlightManager.setBufferedSentences(bufferedSentences);
     }
 
-    function playWhenReady(sentenceId: number): void {
-      const state = playbackStates.get(sentenceId);
-      const sentence = readingPlan.sentenceById.get(sentenceId);
+    function tryPlayCurrent(): void {
+      const state = playbackStates.get(currentSentenceId);
+      const sentence = readingPlan.sentenceById.get(currentSentenceId);
 
       if (!state || !sentence) {
         highlightManager.clearCurrent();
         return;
       }
 
-      currentSentenceId = sentenceId;
       currentWordId = null;
       highlightManager.setCurrentSentence(sentence);
       highlightManager.setCurrentWord(null);
 
+      if (stopped || pausedByUser || state.audioState === "playing") return;
+
       if (state.audioState === "ready") {
-        playSentence(sentenceId);
+        playSentence(currentSentenceId);
         return;
       }
 
-      requestAudioIfNeeded(sentenceId);
+      requestAudioIfNeeded(currentSentenceId);
     }
 
     function playSentence(sentenceId: number): void {
@@ -381,7 +380,8 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
 
       if (sentenceId === currentSentenceId) {
         currentSentenceId += 1;
-        playWhenReady(currentSentenceId);
+        tryPlayCurrent();
+        fillBufferWindow();
       }
 
       updateBufferedSentenceHighlights();
