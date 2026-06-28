@@ -74,6 +74,9 @@ export function extractDocumentText(root: Element = document.body): ExtractedDoc
     const spans: TextSpan[] = [];
     const bufferRuns: BufferRun[] = [];
     const nodeToSpanIds = new WeakMap<Text, number[]>();
+    const sentenceSegmenter = new Intl.Segmenter(getDefaultLocale(root), {
+      granularity: "sentence",
+    });
 
     const ownerDocument = root.ownerDocument;
     const walker = ownerDocument.createTreeWalker(
@@ -96,51 +99,28 @@ export function extractDocumentText(root: Element = document.body): ExtractedDoc
       const trimmed = getTrimmedOffsets(textNode.data);
 
       if (trimmed) {
-        const spanId = spans.length;
-        const separator = chooseSeparator(previousSpan, {
-          text: trimmed.trimmedText,
-        });
+        for (const segment of sentenceSegmenter.segment(trimmed.trimmedText)) {
+          const sentence = getTrimmedOffsets(segment.segment);
+          if (!sentence) continue;
 
-        if (separator) {
-          const separatorStartOffset = bufferLength(textParts);
-          textParts.push(separator);
-          bufferRuns.push({
-            kind: "separator",
-            text: separator,
-            bufferStartOffset: separatorStartOffset,
-            bufferEndOffset: separatorStartOffset + separator.length,
+          const sentenceStartOffset =
+            trimmed.startOffset + segment.index + sentence.startOffset;
+          const sentenceEndOffset =
+            trimmed.startOffset + segment.index + sentence.endOffset;
+
+          previousSpan = appendSpan({
+            node: textNode,
+            sourceText: textNode.data,
+            text: sentence.trimmedText,
+            nodeStartOffset: sentenceStartOffset,
+            nodeEndOffset: sentenceEndOffset,
+            previousSpan,
+            textParts,
+            spans,
+            bufferRuns,
+            nodeToSpanIds,
           });
         }
-
-        const bufferStartOffset = bufferLength(textParts);
-        const span: TextSpan = {
-          id: spanId,
-          node: textNode,
-          parentElement: textNode.parentElement,
-          sourceText: textNode.data,
-          text: trimmed.trimmedText,
-          nodeStartOffset: trimmed.startOffset,
-          nodeEndOffset: trimmed.endOffset,
-          bufferStartOffset,
-          bufferEndOffset: bufferStartOffset + trimmed.trimmedText.length,
-        };
-
-        spans.push(span);
-        textParts.push(span.text);
-        bufferRuns.push({
-          kind: "text",
-          spanId,
-          node: textNode,
-          nodeStartOffset: span.nodeStartOffset,
-          nodeEndOffset: span.nodeEndOffset,
-          bufferStartOffset: span.bufferStartOffset,
-          bufferEndOffset: span.bufferEndOffset,
-        });
-
-        const spanIds = nodeToSpanIds.get(textNode) ?? [];
-        spanIds.push(spanId);
-        nodeToSpanIds.set(textNode, spanIds);
-        previousSpan = span;
       }
 
       currentNode = walker.nextNode();
@@ -153,6 +133,75 @@ export function extractDocumentText(root: Element = document.body): ExtractedDoc
       bufferRuns,
       nodeToSpanIds,
     };
+  }
+
+  function appendSpan(args: {
+    node: Text;
+    sourceText: string;
+    text: string;
+    nodeStartOffset: number;
+    nodeEndOffset: number;
+    previousSpan: TextSpan | null;
+    textParts: string[];
+    spans: TextSpan[];
+    bufferRuns: BufferRun[];
+    nodeToSpanIds: WeakMap<Text, number[]>;
+  }): TextSpan {
+    const {
+      node,
+      sourceText,
+      text,
+      nodeStartOffset,
+      nodeEndOffset,
+      previousSpan,
+      textParts,
+      spans,
+      bufferRuns,
+      nodeToSpanIds,
+    } = args;
+    const spanId = spans.length;
+    const separator = chooseSeparator(previousSpan, { text });
+
+    if (separator) {
+      const separatorStartOffset = bufferLength(textParts);
+      textParts.push(separator);
+      bufferRuns.push({
+        kind: "separator",
+        text: separator,
+        bufferStartOffset: separatorStartOffset,
+        bufferEndOffset: separatorStartOffset + separator.length,
+      });
+    }
+
+    const bufferStartOffset = bufferLength(textParts);
+    const span: TextSpan = {
+      id: spanId,
+      node,
+      parentElement: node.parentElement,
+      sourceText,
+      text,
+      nodeStartOffset,
+      nodeEndOffset,
+      bufferStartOffset,
+      bufferEndOffset: bufferStartOffset + text.length,
+    };
+
+    spans.push(span);
+    textParts.push(span.text);
+    bufferRuns.push({
+      kind: "text",
+      spanId,
+      node,
+      nodeStartOffset: span.nodeStartOffset,
+      nodeEndOffset: span.nodeEndOffset,
+      bufferStartOffset: span.bufferStartOffset,
+      bufferEndOffset: span.bufferEndOffset,
+    });
+
+    const spanIds = nodeToSpanIds.get(node) ?? [];
+    spanIds.push(spanId);
+    nodeToSpanIds.set(node, spanIds);
+    return span;
   }
 
 export function bufferRangeToDomParts(
@@ -354,6 +403,10 @@ export function getTrimmedOffsets(text: string): TrimmedText | null {
     if (/^[,.;:!?)]/.test(next.text)) return "";
 
     return " ";
+  }
+
+  function getDefaultLocale(root: Element): string {
+    return root.ownerDocument.defaultView?.navigator.language ?? "en-US";
   }
 
   function bufferLength(parts: string[]): number {

@@ -36,45 +36,35 @@ export function buildReadingPlan(
     extracted: TextExtraction.ExtractedDocument,
     locale: string = navigator.language,
   ): ReadingPlan {
-    const sentenceSegmenter = new Intl.Segmenter(locale, {
-      granularity: "sentence",
-    });
     const wordSegmenter = new Intl.Segmenter(locale, {
       granularity: "word",
     });
     const sentences: SentenceUnit[] = [];
 
     for (const span of extracted.spans) {
-      for (const segment of sentenceSegmenter.segment(span.text)) {
-        const rawStart = span.bufferStartOffset + segment.index;
-        const rawEnd = rawStart + segment.segment.length;
-        const trimmed = trimBufferRange(extracted.text, rawStart, rawEnd);
+      // Currently each SentenceUnit comes directly from one TextSpan. Keep this
+      // separate so future audio chunking can diverge from extraction spans.
+      const sentenceId = sentences.length;
+      const words = buildWordsForSentence({
+        extracted,
+        sentenceId,
+        sentenceText: span.text,
+        sentenceStartOffset: span.bufferStartOffset,
+        wordSegmenter,
+      });
 
-        if (!trimmed) continue;
-
-        const sentenceId = sentences.length;
-        const sentenceText = extracted.text.slice(trimmed.start, trimmed.end);
-        const words = buildWordsForSentence({
+      sentences.push({
+        id: sentenceId,
+        text: span.text,
+        bufferStartOffset: span.bufferStartOffset,
+        bufferEndOffset: span.bufferEndOffset,
+        domParts: TextExtraction.bufferRangeToDomParts(
           extracted,
-          sentenceId,
-          sentenceText,
-          sentenceStartOffset: trimmed.start,
-          wordSegmenter,
-        });
-
-        sentences.push({
-          id: sentenceId,
-          text: sentenceText,
-          bufferStartOffset: trimmed.start,
-          bufferEndOffset: trimmed.end,
-          domParts: TextExtraction.bufferRangeToDomParts(
-            extracted,
-            trimmed.start,
-            trimmed.end,
-          ),
-          words,
-        });
-      }
+          span.bufferStartOffset,
+          span.bufferEndOffset,
+        ),
+        words,
+      });
     }
 
     return {
