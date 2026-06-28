@@ -1,6 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { defineConfig } from "vite";
 import webExtension from "vite-plugin-web-extension";
+import { copyBuildAssets } from "./scripts/copy-build-assets.mjs";
+
+const copiedAssetPaths = [
+  "popup/popup.html",
+  "popup/popup.css",
+  "validation/text-extraction.html",
+  "validation/text-extraction.css",
+  "validation/highlighting.html",
+  "validation/highlighting.css",
+];
 
 export default defineConfig({
   root: "src",
@@ -34,6 +44,9 @@ export default defineConfig({
         };
       },
       skipManifestValidation: true,
+      disableAutoLaunch: true,
+      watchFilePaths: copiedAssetPaths,
+      onBundleReady: () => copyBuildAssets({ skipVendor: true }),
     }),
   ],
 });
