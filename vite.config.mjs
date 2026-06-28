@@ -22,11 +22,7 @@ export default defineConfig({
   plugins: [
     webExtension({
       browser: "firefox",
-      additionalInputs: [
-        "validation/text-extraction.html",
-        "validation/highlighting.html",
-        "workers/piper-worker.ts",
-      ],
+      additionalInputs: ["workers/piper-worker.ts"],
       webExtConfig: {
         startUrl: fixtureStartUrls,
       },

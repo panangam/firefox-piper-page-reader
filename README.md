@@ -51,7 +51,6 @@ pnpm test
 - `src/workers/piper-worker.ts` contains the extension-owned Piper worker.
 - `src/public/vendor/piper/` contains Piper/ONNX runtime assets and local voice
   model files copied into `build/vendor/piper/`.
-- `src/validation/` contains browser validation pages copied into `build/`.
 - `tests/fixtures/text-extraction/` contains saved HTML pages used by text
   extraction tests and the dev browser launch.
 - `tests/text-extraction/` contains Jest fixture tests.

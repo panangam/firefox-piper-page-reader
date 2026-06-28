@@ -27,17 +27,6 @@ Vite's WebExtension plugin is configured with `disableAutoLaunch: true`.
 Firefox launching is handled by `scripts/run-firefox.mjs` instead, which keeps
 `web-ext` reload behavior without relaunching Firefox for every saved file.
 
-## Validation Pages
-
-The build includes browser validation pages:
-
-- `build/validation/text-extraction.html`
-- `build/validation/highlighting.html`
-
-Use these in Firefox when validating extraction, segmentation, CSS Custom
-Highlight registration, duplicate sentence IDs, word timing helpers, and
-highlight cleanup.
-
 ## Tests
 
 Unit tests use Jest.
