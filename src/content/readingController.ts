@@ -135,10 +135,14 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
       playbackStates,
 
       start() {
-        stop();
+        if (stopped || playbackStates.size === 0) {
+          initializePlaybackStates();
+        } else {
+          interruptPlaybackWithoutClearingCache();
+        }
+
         stopped = false;
         pausedByUser = false;
-        initializePlaybackStates();
         currentSentenceId = 0;
         bufferCursor = currentSentenceId;
         piperClient.warmup();
@@ -173,10 +177,14 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
       startAtSentence(sentenceId) {
         if (!readingPlan.sentenceById.has(sentenceId)) return;
 
-        stop();
+        if (stopped || playbackStates.size === 0) {
+          initializePlaybackStates();
+        } else {
+          interruptPlaybackWithoutClearingCache();
+        }
+
         stopped = false;
         pausedByUser = false;
-        initializePlaybackStates();
         currentSentenceId = sentenceId;
         bufferCursor = currentSentenceId;
         piperClient.warmup();
@@ -188,21 +196,19 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
         if (!readingPlan.sentenceById.has(sentenceId)) return;
 
         pausedByUser = false;
-        piperClient.clearPendingRequests();
         resetInterruptedSentenceState();
         audio.pause();
         audio.removeAttribute("src");
         audio.load();
         stopWordHighlightLoop();
         highlightManager.clearCurrent();
-        highlightManager.clearBufferedSentences();
         currentSentenceId = sentenceId;
         bufferCursor = currentSentenceId;
         currentWordId = null;
-        resetPlaybackStatesForJump();
 
         fillBufferWindow();
         tryPlayCurrent();
+        updateBufferedSentenceHighlights();
       },
 
       nextSentence() {
@@ -290,7 +296,7 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
 
       if (stopped || pausedByUser || state.audioState === "playing") return;
 
-      if (state.audioState === "ready") {
+      if (state.output) {
         playSentence(currentSentenceId);
         return;
       }
@@ -325,18 +331,12 @@ export function createReadingController(args: CreateReadingControllerArgs): Read
       state.audioState = state.output ? "ready" : "idle";
     }
 
-    function resetPlaybackStatesForJump(): void {
-      for (const state of playbackStates.values()) {
-        if (state.output?.objectUrl) {
-          URL.revokeObjectURL(state.output.objectUrl);
-        }
-
-        state.audioState = "idle";
-        state.requestId = undefined;
-        state.output = undefined;
-        state.wordTimings = undefined;
-        state.error = undefined;
-      }
+    function interruptPlaybackWithoutClearingCache(): void {
+      resetInterruptedSentenceState();
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      stopWordHighlightLoop();
     }
 
     function startWordHighlightLoop(state: SentencePlaybackState): void {
