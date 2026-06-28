@@ -6,7 +6,9 @@
   "packageManager": "pnpm@11.3.0",
   "scripts": {
     "build": "vite build",
-    "dev": "vite dev",
+    "dev": "node scripts/dev.mjs",
+    "dev:build": "vite build --watch",
+    "dev:firefox": "node scripts/run-firefox.mjs",
     "test": "pnpm run build && node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -16,6 +18,7 @@
     "jest": "^30.4.2",
     "typescript": "^6.0.3",
     "vite": "^8.1.0",
-    "vite-plugin-web-extension": "^4.5.1"
+    "vite-plugin-web-extension": "^4.5.1",
+    "web-ext": "^10.4.0"
   }
 }

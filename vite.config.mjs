@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { defineConfig } from "vite";
 import webExtension from "vite-plugin-web-extension";
 
@@ -29,6 +30,12 @@ export default defineConfig({
       webExtConfig: {
         startUrl: fixtureStartUrls,
       },
+      disableAutoLaunch: true,
+      onBundleReady: () =>
+        writeFile(
+          new URL("./build/.web-ext-reload", import.meta.url),
+          `${Date.now()}\n`,
+        ),
     }),
   ],
 });
