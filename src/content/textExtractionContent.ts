@@ -149,11 +149,11 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
     }
 
     if (extractionMessage.kind === "startReading") {
-      ensureReadingController({
+      const controller = ensureReadingController({
         force: extractionMessage.force,
         locale: extractionMessage.locale,
       });
-      readingController?.start();
+      startFromSelectionOrBeginning(controller);
       exposeDebugObjects();
       return Promise.resolve(getReadingStatus());
     }
@@ -166,7 +166,7 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
       const status = controller.getStatus();
 
       if (status.isStopped) {
-        controller.start();
+        startFromSelectionOrBeginning(controller);
       } else if (status.isPlaying) {
         controller.pause();
       } else {
@@ -356,6 +356,35 @@ let extractedDocument: TextExtraction.ExtractedDocument | null = null;
     });
 
     return readingController;
+  }
+
+  function startFromSelectionOrBeginning(
+    controller: ScreenReaderReadingController.ReadingController,
+  ): void {
+    const sentence = findSelectedSentence();
+
+    if (sentence) {
+      controller.startAtSentence(sentence.id);
+      return;
+    }
+
+    controller.start();
+  }
+
+  function findSelectedSentence(): TextSegmentation.SentenceUnit | null {
+    const selection = document.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+      return null;
+    }
+
+    const plan = getOrBuildReadingPlan();
+    const span = TextExtraction.findFirstSpanInRange(
+      plan.extracted,
+      selection.getRangeAt(0),
+    );
+    if (!span) return null;
+
+    return TextSegmentation.findFirstSentenceForSpan(plan, span);
   }
 
   function getReadingStatus(): ReadingStatus {

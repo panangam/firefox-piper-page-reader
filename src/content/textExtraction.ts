@@ -240,6 +240,22 @@ export function findSpanAtPoint(
       : null;
   }
 
+export function findFirstSpanInRange(
+    extracted: ExtractedDocument,
+    range: Range,
+  ): TextSpan | null {
+    if (range.collapsed) return null;
+
+    for (const span of extracted.spans) {
+      if (!range.intersectsNode(span.node)) continue;
+      if (!rangeOverlapsSpanOffsets(range, span)) continue;
+
+      return span;
+    }
+
+    return null;
+  }
+
 export function findDomPointAtClientPosition(
     ownerDocument: Document,
     clientX: number,
@@ -270,6 +286,17 @@ export function findDomPointAtClientPosition(
     }
 
     return null;
+  }
+
+  function rangeOverlapsSpanOffsets(range: Range, span: TextSpan): boolean {
+    const startsBeforeSpanEnds =
+      range.startContainer !== span.node ||
+      range.startOffset < span.nodeEndOffset;
+    const endsAfterSpanStarts =
+      range.endContainer !== span.node ||
+      range.endOffset > span.nodeStartOffset;
+
+    return startsBeforeSpanEnds && endsAfterSpanStarts;
   }
 
 export function shouldAcceptTextNode(node: Text): boolean {
