@@ -24,6 +24,10 @@ const args = [
   reloadMarker,
   "--ignore-files",
   "vendor/piper/models/en_US-ryan-high.onnx",
+  "--pref",
+  "media.autoplay.default=0",
+  "--pref",
+  "media.autoplay.blocking_policy=0",
 ];
 
 for (const startUrl of startUrls) {
