@@ -1,14 +1,10 @@
 # Architecture Notes
 
-The extension reads web pages aloud using local Piper text-to-speech while
-highlighting the extracted ranges on the page. The implementation should stay
-modular enough that extraction, chunking, highlighting, and audio playback can
-be tested independently.
+The extension reads web pages aloud using local Piper text-to-speech while highlighting the extracted ranges on the page. The implementation should stay modular enough that extraction, chunking, highlighting, and audio playback can be tested independently.
 
 ## Piper Text-To-Speech
 
-Piper runs in an extension-owned worker. The background page owns the worker and
-audio playback so model state can outlive a popup.
+Piper runs in an extension-owned worker. The background page owns the worker and audio playback so model state can outlive a popup.
 
 The TTS path should keep a small content-facing interface:
 
@@ -26,9 +22,7 @@ Important concerns:
 
 ## Text Extraction
 
-Text extraction inspects the current page DOM and produces ordered readable
-spans. Each span preserves enough DOM position data to map audio and visual
-state back to page ranges.
+Text extraction inspects the current page DOM and produces ordered readable spans. Each span preserves enough DOM position data to map audio and visual state back to page ranges.
 
 Important concerns:
 
@@ -40,9 +34,7 @@ Important concerns:
 
 ## Segmentation
 
-Segmentation turns extracted spans into speech-friendly chunks. Chunks are
-currently created per extracted span so unrelated spans are not merged into one
-audio request.
+Segmentation turns extracted spans into speech-friendly chunks. Chunks are currently created per extracted span so unrelated spans are not merged into one audio request.
 
 Important concerns:
 
@@ -54,9 +46,7 @@ Important concerns:
 
 ## Highlighting
 
-Highlighting uses the CSS Custom Highlight API from the content script. The
-current visual states include active playback, buffered audio, debug extracted
-ranges, and first-character markers.
+Highlighting uses the CSS Custom Highlight API from the content script. The current visual states include active playback, buffered audio, debug extracted ranges, and first-character markers.
 
 Important concerns:
 
@@ -68,10 +58,7 @@ Important concerns:
 
 ## Playback Coordination
 
-The content-side reading controller owns the UI state for extracted chunks:
-prepared audio, active playback, and background buffering. The background page
-keeps the Piper worker and audio element details isolated from the content
-script.
+The content-side reading controller owns the UI state for extracted chunks: prepared audio, active playback, and background buffering. The background page keeps the Piper worker and audio element details isolated from the content script.
 
 Important concerns:
 
@@ -82,9 +69,7 @@ Important concerns:
 
 ## User Controls
 
-User-facing controls are intentionally secondary to the extraction and playback
-pipeline. Popup controls, keyboard commands, or in-page controls can call into
-the same reading controller actions:
+User-facing controls are intentionally secondary to the extraction and playback pipeline. Popup controls, keyboard commands, or in-page controls can call into the same reading controller actions:
 
 - play from current position
 - pause or resume

@@ -12,5 +12,4 @@ Source URLs:
 
 The popup is currently hardcoded for this single-speaker voice.
 
-Run `pnpm build` after changing model files so the generated `build/`
-directory receives a fresh copy.
+Run `pnpm build` after changing model files so the generated `build/` directory receives a fresh copy.
