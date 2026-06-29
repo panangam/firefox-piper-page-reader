@@ -23,6 +23,15 @@
         <span>Playback speed</span>
         <input id="playback-speed" type="text" inputmode="decimal" autocomplete="off">
       </label>
+      <section class="voice-control" aria-label="Voice model">
+        <label for="voice-model">Voice model</label>
+        <select id="voice-model"></select>
+        <div class="voice-actions">
+          <button id="refresh-voices" type="button">Refresh</button>
+          <button id="download-voice" type="button">Download</button>
+        </div>
+        <p id="voice-status" role="status" aria-live="polite">Loading voices</p>
+      </section>
       <p id="status" role="status" aria-live="polite">Ready</p>
       <label class="debug-control">
         <input id="debug-highlight-extracted-text" type="checkbox">

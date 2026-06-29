@@ -1,3 +1,13 @@
+import {
+  DEFAULT_LOCAL_VOICE_ID,
+  downloadVoiceModel,
+  getCachedVoice,
+  listVoiceModels,
+  seedLocalVoiceIfNeeded,
+  type CachedVoiceFiles,
+  type VoiceModelInfo,
+} from "./modelCache";
+
 {
   type PlaybackState =
     | "idle"
@@ -16,12 +26,28 @@
     isPlaying: boolean;
   };
 
+  type VoiceModelsMessage = {
+    kind: "voiceModels";
+    models: VoiceModelInfo[];
+    selectedVoiceModelId: string;
+  };
+
+  type VoiceModelDownloadStatusMessage = {
+    kind: "voiceModelDownloadStatus";
+    modelId: string;
+    state: "downloading" | "ready" | "error";
+    message: string;
+  };
+
   type PopupMessage =
     | { kind: "togglePlayPause" }
     | { kind: "nextSentence" }
     | { kind: "previousSentence" }
     | { kind: "stopReading" }
-    | { kind: "getReadingStatus" };
+    | { kind: "getReadingStatus" }
+    | { kind: "getVoiceModels" }
+    | { kind: "downloadVoiceModel"; modelId: string }
+    | { kind: "selectVoiceModel"; modelId: string };
 
   type ContentReadingMessage =
     | { kind: "toggleReading"; force?: boolean }
@@ -75,6 +101,12 @@
     onnxWasmBaseUrl: string;
   };
 
+  type ActiveVoiceObjectUrls = {
+    voiceId: string;
+    modelUrl: string;
+    modelConfigUrl: string;
+  };
+
   type WorkerRequest =
     | ({ kind: "warmup" } & PiperUrls)
     | ({
@@ -118,6 +150,7 @@
     debugHighlightExtractedText: true,
     speechSpeed: 1,
     playbackSpeed: 1,
+    selectedVoiceModelId: DEFAULT_LOCAL_VOICE_ID,
   };
 
   const popupPorts = new Set<browser.runtime.Port>();
@@ -125,6 +158,7 @@
   const piperPortRequestOwners = new Map<number, PiperPortRequestOwner>();
 
   let worker: Worker | undefined;
+  let activeVoiceObjectUrls: ActiveVoiceObjectUrls | undefined;
   let nextWorkerRequestId = 0;
   let state: Omit<StatusMessage, "kind"> = {
     state: "idle",
@@ -134,8 +168,12 @@
   };
 
   ensureWorker();
-  void ensureStoredSettings();
-  warmPiper();
+  const piperStartup = initializePiper();
+  void piperStartup
+    .then(() => warmPiper())
+    .catch((error) => {
+      setStatus("error", errorMessage(error), 0, false);
+    });
 
   browser.runtime.onConnect.addListener((port) => {
     if (port.name === "popup") {
@@ -151,10 +189,11 @@
   function connectPopup(port: browser.runtime.Port): void {
     popupPorts.add(port);
     port.postMessage({ kind: "status", ...state } satisfies StatusMessage);
+    void sendVoiceModels(port);
     void routePopupCommand({ kind: "getReadingStatus" });
 
     port.onMessage.addListener((message) => {
-      void routePopupCommand(message as PopupMessage);
+      void routePopupCommand(message as PopupMessage, port);
     });
 
     port.onDisconnect.addListener(() => {
@@ -180,11 +219,19 @@
     });
   }
 
-  function warmPiper(): void {
+  async function initializePiper(): Promise<void> {
+    await ensureStoredSettings();
+    await seedLocalVoiceIfNeeded(
+      extensionUrl(VOICE.modelPath),
+      extensionUrl(VOICE.configPath),
+    );
+  }
+
+  async function warmPiper(): Promise<void> {
     setStatus("loading", "Loading Piper model", 0, false);
     postWorkerMessage({
       kind: "warmup",
-      ...piperUrls(),
+      ...(await piperUrls()),
     });
   }
 
@@ -203,6 +250,10 @@
 
     if (typeof storedSettings.playbackSpeed !== "number") {
       nextSettings.playbackSpeed = DEFAULT_SETTINGS.playbackSpeed;
+    }
+
+    if (typeof storedSettings.selectedVoiceModelId !== "string") {
+      nextSettings.selectedVoiceModelId = DEFAULT_SETTINGS.selectedVoiceModelId;
     }
 
     if (Object.keys(nextSettings).length) {
@@ -256,7 +307,19 @@
     }
   }
 
-  async function routePopupCommand(message: PopupMessage): Promise<void> {
+  async function routePopupCommand(
+    message: PopupMessage,
+    port?: browser.runtime.Port,
+  ): Promise<void> {
+    if (
+      message.kind === "getVoiceModels" ||
+      message.kind === "downloadVoiceModel" ||
+      message.kind === "selectVoiceModel"
+    ) {
+      await routeVoiceModelCommand(message, port);
+      return;
+    }
+
     const contentMessage = popupMessageToContentMessage(message);
 
     if (message.kind !== "getReadingStatus") {
@@ -276,10 +339,9 @@
       ) as ContentReadingStatus;
       renderContentReadingStatus(response);
     } catch (error) {
-      const messageText = error instanceof Error ? error.message : String(error);
       setStatus(
         "error",
-        messageText || "Could not control reader on this page",
+        errorMessage(error) || "Could not control reader on this page",
         0,
         false,
       );
@@ -336,7 +398,7 @@
     if (message.kind === "warmup") {
       postWorkerMessage({
         kind: "warmup",
-        ...piperUrls(),
+        ...(await piperUrls()),
       });
       return;
     }
@@ -353,7 +415,7 @@
       input: message.input,
       speakerId: VOICE.speakerId,
       speed: await getSpeechSpeed(),
-      ...piperUrls(),
+      ...(await piperUrls()),
     });
   }
 
@@ -432,16 +494,155 @@
     }
   }
 
-  function piperUrls(): PiperUrls {
+  async function piperUrls(): Promise<PiperUrls> {
+    const voice = await getActiveCachedVoice();
+    if (activeVoiceObjectUrls?.voiceId !== voice.id) {
+      revokeActiveVoiceObjectUrls();
+      activeVoiceObjectUrls = {
+        voiceId: voice.id,
+        modelUrl: URL.createObjectURL(voice.modelBlob),
+        modelConfigUrl: URL.createObjectURL(voice.configBlob),
+      };
+    }
+
+    if (!activeVoiceObjectUrls) {
+      throw new Error("Could not create Piper voice object URLs.");
+    }
+
     return {
       piperPhonemizeJsUrl: extensionUrl(PIPER_RUNTIME.phonemizeJsPath),
       piperPhonemizeWasmUrl: extensionUrl(PIPER_RUNTIME.phonemizeWasmPath),
       piperPhonemizeDataUrl: extensionUrl(PIPER_RUNTIME.phonemizeDataPath),
-      modelUrl: extensionUrl(VOICE.modelPath),
-      modelConfigUrl: extensionUrl(VOICE.configPath),
+      modelUrl: activeVoiceObjectUrls.modelUrl,
+      modelConfigUrl: activeVoiceObjectUrls.modelConfigUrl,
       onnxJsUrl: extensionUrl(PIPER_RUNTIME.onnxJsPath),
       onnxWasmBaseUrl: extensionUrl(PIPER_RUNTIME.onnxWasmBasePath),
     };
+  }
+
+  async function routeVoiceModelCommand(
+    message: Extract<
+      PopupMessage,
+      | { kind: "getVoiceModels" }
+      | { kind: "downloadVoiceModel"; modelId: string }
+      | { kind: "selectVoiceModel"; modelId: string }
+    >,
+    port?: browser.runtime.Port,
+  ): Promise<void> {
+    if (message.kind === "getVoiceModels") {
+      await sendVoiceModels(port);
+      return;
+    }
+
+    if (message.kind === "selectVoiceModel") {
+      try {
+        await selectVoiceModel(message.modelId);
+        await sendVoiceModels(port);
+        await warmPiper();
+      } catch (error) {
+        postVoiceModelDownloadStatus(port, {
+          kind: "voiceModelDownloadStatus",
+          modelId: message.modelId,
+          state: "error",
+          message: errorMessage(error),
+        });
+      }
+      return;
+    }
+
+    postVoiceModelDownloadStatus(port, {
+      kind: "voiceModelDownloadStatus",
+      modelId: message.modelId,
+      state: "downloading",
+      message: "Downloading voice model",
+    });
+
+    try {
+      await downloadVoiceModel(message.modelId);
+      await selectVoiceModel(message.modelId);
+      postVoiceModelDownloadStatus(port, {
+        kind: "voiceModelDownloadStatus",
+        modelId: message.modelId,
+        state: "ready",
+        message: "Voice model downloaded",
+      });
+      await sendVoiceModels(port);
+      await warmPiper();
+    } catch (error) {
+      postVoiceModelDownloadStatus(port, {
+        kind: "voiceModelDownloadStatus",
+        modelId: message.modelId,
+        state: "error",
+        message: errorMessage(error),
+      });
+    }
+  }
+
+  async function sendVoiceModels(port?: browser.runtime.Port): Promise<void> {
+    await piperStartup.catch(() => undefined);
+    const message = {
+      kind: "voiceModels",
+      models: await listVoiceModels(),
+      selectedVoiceModelId: await getSelectedVoiceModelId(),
+    } satisfies VoiceModelsMessage;
+
+    if (port) {
+      port.postMessage(message);
+      return;
+    }
+
+    for (const popupPort of popupPorts) {
+      popupPort.postMessage(message);
+    }
+  }
+
+  function postVoiceModelDownloadStatus(
+    port: browser.runtime.Port | undefined,
+    message: VoiceModelDownloadStatusMessage,
+  ): void {
+    if (port) {
+      port.postMessage(message);
+      return;
+    }
+
+    for (const popupPort of popupPorts) {
+      popupPort.postMessage(message);
+    }
+  }
+
+  async function selectVoiceModel(modelId: string): Promise<void> {
+    const voice = await getCachedVoice(modelId);
+    if (!voice) throw new Error("Download this voice model before selecting it.");
+
+    await browser.storage.local.set({ selectedVoiceModelId: modelId });
+  }
+
+  async function getActiveCachedVoice(): Promise<CachedVoiceFiles> {
+    await piperStartup.catch(() => undefined);
+    const selectedVoice = await getCachedVoice(await getSelectedVoiceModelId());
+    if (selectedVoice) return selectedVoice;
+
+    const fallbackVoice = await getCachedVoice(DEFAULT_LOCAL_VOICE_ID);
+    if (!fallbackVoice) {
+      throw new Error("The bundled Piper voice model has not been cached yet.");
+    }
+
+    await browser.storage.local.set({ selectedVoiceModelId: DEFAULT_LOCAL_VOICE_ID });
+    return fallbackVoice;
+  }
+
+  async function getSelectedVoiceModelId(): Promise<string> {
+    const stored = await browser.storage.local.get("selectedVoiceModelId");
+    return typeof stored.selectedVoiceModelId === "string"
+      ? stored.selectedVoiceModelId
+      : DEFAULT_SETTINGS.selectedVoiceModelId;
+  }
+
+  function revokeActiveVoiceObjectUrls(): void {
+    if (!activeVoiceObjectUrls) return;
+    URL.revokeObjectURL(activeVoiceObjectUrls.modelUrl);
+    URL.revokeObjectURL(activeVoiceObjectUrls.modelConfigUrl);
+    activeVoiceObjectUrls = undefined;
   }
 
   function extensionUrl(path: string): string {
@@ -459,5 +660,9 @@
     return typeof speed === "number" && Number.isFinite(speed) && speed > 0
       ? speed
       : DEFAULT_SETTINGS.speechSpeed;
+  }
+
+  function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
   }
 }
