@@ -18,6 +18,11 @@ export default defineConfig({
   build: {
     emptyOutDir: true,
     outDir: "../build",
+    rolldownOptions: {
+      transform: {
+        define: { "import.meta": "{}" },
+      },
+    },
   },
   plugins: [
     webExtension({
