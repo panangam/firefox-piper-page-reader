@@ -1,2 +1,3 @@
-- lookahead by text length instead of a specific number of chunks
-- detect content changes to reextract texts (particularly for chatgpt)
+- [ ] lookahead by text length instead of a specific number of chunks
+- [ ] detect content changes to reextract texts (particularly for chatgpt)
+- [ ] download piper model and store in indexeddb
