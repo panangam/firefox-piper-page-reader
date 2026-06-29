@@ -115,6 +115,14 @@ export async function getCachedVoice(id: string): Promise<CachedVoiceFiles | und
   };
 }
 
+export async function deleteCachedVoice(id: string): Promise<void> {
+  if (id === DEFAULT_LOCAL_VOICE_ID) {
+    throw new Error("The bundled Piper voice model cannot be deleted.");
+  }
+
+  await (await getDb()).delete("voices", id);
+}
+
 export async function seedLocalVoiceIfNeeded(modelUrl: string, configUrl: string): Promise<void> {
   if (await getCachedVoice(DEFAULT_LOCAL_VOICE_ID)) return;
 

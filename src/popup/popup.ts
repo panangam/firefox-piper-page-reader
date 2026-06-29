@@ -1,3 +1,5 @@
+export {};
+
 type PlaybackState =
     | "idle"
     | "loading"
@@ -31,17 +33,9 @@ type VoiceModelsMessage = {
     selectedVoiceModelId: string;
   };
 
-type VoiceModelDownloadStatusMessage = {
-    kind: "voiceModelDownloadStatus";
-    modelId: string;
-    state: "downloading" | "ready" | "error";
-    message: string;
-  };
-
 type BackgroundMessage =
     | StatusMessage
-    | VoiceModelsMessage
-    | VoiceModelDownloadStatusMessage;
+    | VoiceModelsMessage;
 
 const previousButton = queryElement<HTMLButtonElement>("#previous");
   const playPauseButton = queryElement<HTMLButtonElement>("#play-pause");
@@ -50,13 +44,11 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
   const speechSpeedInput = queryElement<HTMLInputElement>("#speech-speed");
   const playbackSpeedInput = queryElement<HTMLInputElement>("#playback-speed");
   const voiceModelSelect = queryElement<HTMLSelectElement>("#voice-model");
-  const refreshVoicesButton = queryElement<HTMLButtonElement>("#refresh-voices");
-  const downloadVoiceButton = queryElement<HTMLButtonElement>("#download-voice");
+  const manageVoicesButton = queryElement<HTMLButtonElement>("#manage-voices");
   const debugHighlightExtractedTextInput = queryElement<HTMLInputElement>(
     "#debug-highlight-extracted-text",
   );
   const statusText = queryElement<HTMLElement>("#status");
-  const voiceStatusText = queryElement<HTMLElement>("#voice-status");
 
   const DEBUG_HIGHLIGHT_EXTRACTED_TEXT_KEY = "debugHighlightExtractedText";
   const SPEECH_SPEED_KEY = "speechSpeed";
@@ -101,34 +93,16 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
     const voice = selectedVoiceModel();
     if (!voice) return;
 
-    updateDownloadButton();
-    if (!voice.isDownloaded) {
-      renderVoiceStatus("Download this voice model before selecting it.");
-      return;
-    }
+    updateManageButton();
 
     port.postMessage({
       kind: "selectVoiceModel",
       modelId: voice.id,
     });
-    renderVoiceStatus(`Selected ${voice.label}`);
   });
 
-  refreshVoicesButton.addEventListener("click", () => {
-    renderVoiceStatus("Refreshing voices");
-    port.postMessage({ kind: "getVoiceModels" });
-  });
-
-  downloadVoiceButton.addEventListener("click", () => {
-    const voice = selectedVoiceModel();
-    if (!voice) return;
-
-    downloadVoiceButton.disabled = true;
-    renderVoiceStatus(`Downloading ${voice.label}`);
-    port.postMessage({
-      kind: "downloadVoiceModel",
-      modelId: voice.id,
-    });
+  manageVoicesButton.addEventListener("click", () => {
+    port.postMessage({ kind: "openVoiceModelManager" });
   });
 
   port.onMessage.addListener((message) => {
@@ -140,11 +114,6 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
 
     if (backgroundMessage.kind === "voiceModels") {
       renderVoiceModels(backgroundMessage);
-      return;
-    }
-
-    if (backgroundMessage.kind === "voiceModelDownloadStatus") {
-      renderVoiceModelDownloadStatus(backgroundMessage);
     }
   });
 
@@ -176,7 +145,7 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
   }
 
   function renderVoiceModels(message: VoiceModelsMessage): void {
-    voiceModels = message.models;
+    voiceModels = message.models.filter((model) => model.isDownloaded);
     selectedVoiceModelId = message.selectedVoiceModelId;
 
     voiceModelSelect.replaceChildren(...voiceModelGroups(voiceModels));
@@ -185,30 +154,7 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
     if (!selectedVoiceModel()) {
       voiceModelSelect.selectedIndex = 0;
     }
-    updateDownloadButton();
-    renderVoiceStatus(`${voiceModels.length} voices available`);
-  }
-
-  function renderVoiceModelDownloadStatus(
-    message: VoiceModelDownloadStatusMessage,
-  ): void {
-    renderVoiceStatus(message.message);
-
-    if (message.state === "downloading") {
-      downloadVoiceButton.disabled = true;
-      return;
-    }
-
-    if (message.state === "ready") {
-      port.postMessage({ kind: "getVoiceModels" });
-      return;
-    }
-
-    updateDownloadButton();
-  }
-
-  function renderVoiceStatus(message: string): void {
-    voiceStatusText.textContent = message;
+    updateManageButton();
   }
 
   function setControlsDisabled(disabled: boolean): void {
@@ -220,8 +166,7 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
 
   function setVoiceControlsDisabled(disabled: boolean): void {
     voiceModelSelect.disabled = disabled;
-    refreshVoicesButton.disabled = disabled;
-    downloadVoiceButton.disabled = disabled;
+    manageVoicesButton.disabled = disabled;
   }
 
   async function initializeSettings(): Promise<void> {
@@ -302,12 +247,11 @@ const previousButton = queryElement<HTMLButtonElement>("#previous");
   }
 
   function voiceModelOptionLabel(voice: VoiceModelInfo): string {
-    return `${voice.label}${voice.isDownloaded ? " (downloaded)" : ""}${voice.modelSize ? ` - ${formatBytes(voice.modelSize)}` : ""}`;
+    return `${voice.label}${voice.modelSize ? ` - ${formatBytes(voice.modelSize)}` : ""}`;
   }
 
-  function updateDownloadButton(): void {
-    const voice = selectedVoiceModel();
-    downloadVoiceButton.disabled = !voice || voice.isDownloaded;
+  function updateManageButton(): void {
+    manageVoicesButton.disabled = !voiceModels.length;
   }
 
   function formatBytes(bytes: number): string {

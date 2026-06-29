@@ -22,7 +22,10 @@ export default defineConfig({
   plugins: [
     webExtension({
       browser: "firefox",
-      additionalInputs: ["workers/piper-worker.ts"],
+      additionalInputs: [
+        "model-manager/model-manager.html",
+        "workers/piper-worker.ts",
+      ],
       webExtConfig: {
         startUrl: fixtureStartUrls,
       },

@@ -1,5 +1,6 @@
 import {
   DEFAULT_LOCAL_VOICE_ID,
+  deleteCachedVoice,
   downloadVoiceModel,
   getCachedVoice,
   listVoiceModels,
@@ -35,7 +36,7 @@ import {
   type VoiceModelDownloadStatusMessage = {
     kind: "voiceModelDownloadStatus";
     modelId: string;
-    state: "downloading" | "ready" | "error";
+    state: "downloading" | "deleting" | "ready" | "error";
     message: string;
   };
 
@@ -47,7 +48,9 @@ import {
     | { kind: "getReadingStatus" }
     | { kind: "getVoiceModels" }
     | { kind: "downloadVoiceModel"; modelId: string }
-    | { kind: "selectVoiceModel"; modelId: string };
+    | { kind: "deleteVoiceModel"; modelId: string }
+    | { kind: "selectVoiceModel"; modelId: string }
+    | { kind: "openVoiceModelManager" };
 
   type ContentReadingMessage =
     | { kind: "toggleReading"; force?: boolean }
@@ -154,6 +157,7 @@ import {
   };
 
   const popupPorts = new Set<browser.runtime.Port>();
+  const voiceModelPorts = new Set<browser.runtime.Port>();
   const piperPorts = new Set<browser.runtime.Port>();
   const piperPortRequestOwners = new Map<number, PiperPortRequestOwner>();
 
@@ -181,6 +185,11 @@ import {
       return;
     }
 
+    if (port.name === "model-manager") {
+      connectModelManager(port);
+      return;
+    }
+
     if (port.name === "piper-client") {
       connectPiperClient(port);
     }
@@ -188,6 +197,7 @@ import {
 
   function connectPopup(port: browser.runtime.Port): void {
     popupPorts.add(port);
+    voiceModelPorts.add(port);
     port.postMessage({ kind: "status", ...state } satisfies StatusMessage);
     void sendVoiceModels(port);
     void routePopupCommand({ kind: "getReadingStatus" });
@@ -198,6 +208,20 @@ import {
 
     port.onDisconnect.addListener(() => {
       popupPorts.delete(port);
+      voiceModelPorts.delete(port);
+    });
+  }
+
+  function connectModelManager(port: browser.runtime.Port): void {
+    voiceModelPorts.add(port);
+    void sendVoiceModels(port);
+
+    port.onMessage.addListener((message) => {
+      void routePopupCommand(message as PopupMessage, port);
+    });
+
+    port.onDisconnect.addListener(() => {
+      voiceModelPorts.delete(port);
     });
   }
 
@@ -314,7 +338,9 @@ import {
     if (
       message.kind === "getVoiceModels" ||
       message.kind === "downloadVoiceModel" ||
-      message.kind === "selectVoiceModel"
+      message.kind === "deleteVoiceModel" ||
+      message.kind === "selectVoiceModel" ||
+      message.kind === "openVoiceModelManager"
     ) {
       await routeVoiceModelCommand(message, port);
       return;
@@ -525,12 +551,24 @@ import {
       PopupMessage,
       | { kind: "getVoiceModels" }
       | { kind: "downloadVoiceModel"; modelId: string }
+      | { kind: "deleteVoiceModel"; modelId: string }
       | { kind: "selectVoiceModel"; modelId: string }
+      | { kind: "openVoiceModelManager" }
     >,
     port?: browser.runtime.Port,
   ): Promise<void> {
     if (message.kind === "getVoiceModels") {
       await sendVoiceModels(port);
+      return;
+    }
+
+    if (message.kind === "openVoiceModelManager") {
+      await openVoiceModelManager();
+      return;
+    }
+
+    if (message.kind === "deleteVoiceModel") {
+      await deleteVoiceModel(message.modelId, port);
       return;
     }
 
@@ -578,6 +616,43 @@ import {
     }
   }
 
+  async function deleteVoiceModel(
+    modelId: string,
+    port?: browser.runtime.Port,
+  ): Promise<void> {
+    postVoiceModelDownloadStatus(port, {
+      kind: "voiceModelDownloadStatus",
+      modelId,
+      state: "deleting",
+      message: "Deleting voice model",
+    });
+
+    try {
+      const wasSelected = (await getSelectedVoiceModelId()) === modelId;
+      await deleteCachedVoice(modelId);
+      if (wasSelected) {
+        await browser.storage.local.set({ selectedVoiceModelId: DEFAULT_LOCAL_VOICE_ID });
+        revokeActiveVoiceObjectUrls();
+        await warmPiper();
+      }
+
+      postVoiceModelDownloadStatus(port, {
+        kind: "voiceModelDownloadStatus",
+        modelId,
+        state: "ready",
+        message: "Voice model deleted",
+      });
+      await sendVoiceModels(port);
+    } catch (error) {
+      postVoiceModelDownloadStatus(port, {
+        kind: "voiceModelDownloadStatus",
+        modelId,
+        state: "error",
+        message: errorMessage(error),
+      });
+    }
+  }
+
   async function sendVoiceModels(port?: browser.runtime.Port): Promise<void> {
     await piperStartup.catch(() => undefined);
     const message = {
@@ -591,8 +666,8 @@ import {
       return;
     }
 
-    for (const popupPort of popupPorts) {
-      popupPort.postMessage(message);
+    for (const voiceModelPort of voiceModelPorts) {
+      voiceModelPort.postMessage(message);
     }
   }
 
@@ -605,9 +680,18 @@ import {
       return;
     }
 
-    for (const popupPort of popupPorts) {
-      popupPort.postMessage(message);
+    for (const voiceModelPort of voiceModelPorts) {
+      voiceModelPort.postMessage(message);
     }
+  }
+
+  async function openVoiceModelManager(): Promise<void> {
+    await browser.windows.create({
+      url: extensionUrl("model-manager/model-manager.html"),
+      type: "popup",
+      width: 720,
+      height: 640,
+    });
   }
 
   async function selectVoiceModel(modelId: string): Promise<void> {

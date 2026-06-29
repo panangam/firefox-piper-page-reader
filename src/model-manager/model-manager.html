@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Piper Voice Models</title>
+    <link rel="stylesheet" href="model-manager.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Piper Voice Models</h1>
+        <button id="refresh-models" type="button">Refresh</button>
+      </header>
+      <p id="model-status" role="status" aria-live="polite">Loading models</p>
+      <div id="model-list" class="model-list"></div>
+    </main>
+    <script type="module" src="./model-manager.ts"></script>
+  </body>
+</html>

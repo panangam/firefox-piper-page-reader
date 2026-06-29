@@ -1,0 +1,99 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+body {
+  min-width: 560px;
+  margin: 0;
+  color: CanvasText;
+  background: Canvas;
+}
+
+main {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+h2 {
+  padding-block: 10px 6px;
+  border-bottom: 1px solid color-mix(in srgb, CanvasText 22%, Canvas);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+button {
+  min-height: 34px;
+  border: 1px solid ButtonBorder;
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: ButtonText;
+  background: ButtonFace;
+  font: inherit;
+  white-space: nowrap;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.65;
+}
+
+.model-list {
+  display: grid;
+  gap: 8px;
+}
+
+.model-group {
+  display: grid;
+  gap: 6px;
+}
+
+.model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 6px;
+}
+
+.model-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.model-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-meta,
+#model-status {
+  color: color-mix(in srgb, CanvasText 75%, Canvas);
+}
+
+.model-meta {
+  font-size: 12px;
+}
